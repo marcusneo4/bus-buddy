@@ -3,7 +3,25 @@
   "outputDirectory": "frontend/dist",
   "installCommand": "npm run install:all",
   "rewrites": [
-    { "source": "/health", "destination": "/api/health" }
+    {
+      "source": "/health",
+      "destination": "/api/health"
+    },
+    {
+      "source": "/lite",
+      "destination": "/lite/index.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/index.html"
+    }
   ],
-  "framework": null
+  "framework": null,
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/lite/",
+      "permanent": false
+    }
+  ]
 }
