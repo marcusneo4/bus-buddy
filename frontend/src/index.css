@@ -1,147 +1,273 @@
 @import "tailwindcss";
 
-/* ── Design tokens: 60-30-10, no pure black/white, premium contrast ── */
+/*
+  Bus Buddy design tokens: Singapore street signage.
+  Wet-asphalt blue-grey base, white enamel plates for service numbers,
+  bus-lane yellow for "go", roadside green for "you have time".
+  Type is Barlow (OFL, drawn from highway signage), shared with the Lite board.
+*/
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/lite/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  font-weight: 800;
+  font-display: swap;
+  src: url("/lite/fonts/barlow-condensed-latin-800-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 500;
+  font-display: swap;
+  src: url("/lite/fonts/barlow-semi-condensed-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Semi Condensed";
+  font-weight: 700;
+  font-display: swap;
+  src: url("/lite/fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2");
+}
+
+@theme {
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-sans: "Barlow Semi Condensed", system-ui, sans-serif;
+
+  --color-asphalt: #1b2631;
+  --color-kerb: #223140;
+  --color-kerb-hi: #2a3b4c;
+  --color-seam: #2f4254;
+  --color-plate: #f4f6f1;
+  --color-chalk: #e9eef3;
+  --color-haze: #97a7b8;
+  --color-dusk: #6c7d8e;
+  --color-lane: #ffc72c;
+  --color-verge: #84dcaa;
+  --color-signal: #ff8a7a;
+}
+
 :root {
-  /* Base (60%): tinted darks */
-  --color-bg-base: #0f1419;
-  --color-bg-base-alt: #1a1f26;
-  /* Surface (30%): cards, bars */
-  --color-bg-surface: #1e252d;
-  --color-bg-surface-elevated: #252d37;
-  --color-border-subtle: #2d3640;
-  --color-border-muted: #3d4854;
-  /* Accent (10%): CTAs, active states */
-  --color-accent: #f59e0b;
-  --color-accent-muted: #d97706;
-  --color-accent-soft: rgba(245, 158, 11, 0.15);
-  /* Text: off-whites, never #fff */
-  --color-text-primary: #f4f4f3;
-  --color-text-secondary: #a8b2bd;
-  --color-text-muted: #6b7682;
-  /* Easing: no linear for UI */
-  --ease-out-snappy: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-out-soft: cubic-bezier(0.33, 1, 0.6, 1);
-  /* Multi-layer shadows for depth */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.12);
-  --shadow-card-hover: 0 2px 4px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.14);
-  --shadow-floating: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 10px 20px -4px rgba(0, 0, 0, 0.18);
+  /* Legacy names, kept so older components still resolve */
+  --color-bg-base: #1b2631;
+  --color-bg-base-alt: #223140;
+  --color-bg-surface: #223140;
+  --color-bg-surface-elevated: #2a3b4c;
+  --color-border-subtle: #2f4254;
+  --color-border-muted: #3d5266;
+  --color-accent: #ffc72c;
+  --color-accent-soft: rgba(255, 199, 44, 0.12);
+  --color-text-primary: #e9eef3;
+  --color-text-secondary: #97a7b8;
+  --color-text-muted: #6c7d8e;
+
+  --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 @layer base {
   html {
     color-scheme: dark;
   }
-
   html,
   body,
   #root {
     height: 100%;
-    min-height: 100vh;
-    background-color: var(--color-bg-base);
-    color: var(--color-text-primary);
+    background-color: var(--color-asphalt);
+    color: var(--color-chalk);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
-
-  * {
-    box-sizing: border-box;
+  body {
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
   }
-
-  body {
-    overscroll-behavior: none;
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
   }
-
-  .overflow-y-auto {
-    -webkit-overflow-scrolling: touch;
+  :focus-visible {
+    outline: 3px solid var(--color-lane);
+    outline-offset: 2px;
   }
 }
 
-@layer utilities {
-  @keyframes dashboard-card-enter {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+@layer components {
+  /* The plate: service numbers on white enamel, like the tiles on a bus-stop pole. */
+  .plate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-radius: 5px;
+    background: linear-gradient(180deg, #ffffff 0%, var(--color-plate) 55%, #e6eae5 100%);
+    color: #15202a;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.05;
+    box-shadow: inset 0 0 0 1.5px #c9d1cf, 0 2px 0 rgba(0, 0, 0, 0.28);
+  }
+  .plate-dim {
+    background: #aeb8bb;
+    color: #2a3641;
+    box-shadow: inset 0 0 0 1.5px #98a3a7;
+  }
+  .plate-pin::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    border-style: solid;
+    border-width: 0 14px 14px 0;
+    border-color: transparent var(--color-lane) transparent transparent;
+    border-top-right-radius: 5px;
   }
 
-  .dashboard-card-enter {
-    animation: dashboard-card-enter 0.4s var(--ease-out-soft) forwards;
+  /* Road-sign shield for expressway codes (AYE, PIE…) */
+  .shield {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    background: #1f6b4a;
+    color: #f4f6f1;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    box-shadow: inset 0 0 0 1.5px rgba(244, 246, 241, 0.85);
+  }
+
+  /* Crowd meter: three pips, filled by load */
+  .load {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .load i {
+    width: 4px;
+    height: 9px;
+    border-radius: 1px;
+    background: var(--color-seam);
+  }
+  .load[data-l="seats"] i:nth-child(-n + 1) {
+    background: var(--color-verge);
+  }
+  .load[data-l="standing"] i:nth-child(-n + 2) {
+    background: var(--color-lane);
+  }
+  .load[data-l="full"] i {
+    background: var(--color-signal);
+  }
+
+  /* Tab strip used by stops, road sections */
+  .tab {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 42px;
+    padding: 7px 6px 9px;
+    font-weight: 700;
+    color: var(--color-haze);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: color 0.15s var(--ease-out);
+  }
+  .tab:hover {
+    color: var(--color-chalk);
+  }
+  .tab[aria-selected="true"] {
+    color: var(--color-chalk);
+  }
+  .tab::after {
+    content: "";
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 4px;
+    border-radius: 2px 2px 0 0;
+    background: var(--color-plate);
+    transform: scaleX(0);
+    transform-origin: left center;
+  }
+  .tab[aria-selected="true"]::after {
+    transform: scaleX(1);
+  }
+  .tab.rotating::after {
+    animation: tab-fill var(--rotate-ms, 10s) linear forwards;
+  }
+
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+    color: var(--color-chalk);
+    transition: background-color 0.15s var(--ease-out), opacity 0.15s;
+  }
+  .icon-btn:hover {
+    background: var(--color-kerb-hi);
+  }
+  .icon-btn:active {
+    background: var(--color-seam);
+  }
+  .icon-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
   }
 
   .skeleton {
-    @apply rounded bg-[var(--color-bg-surface-elevated)];
-    animation: skeleton-pulse 1.5s var(--ease-out-snappy) infinite;
+    background: var(--color-kerb);
+    border-radius: 4px;
+    animation: skeleton-pulse 1.6s ease-in-out infinite;
   }
+}
 
-  @keyframes skeleton-pulse {
-    0%, 100% { opacity: 0.6; }
-    50% { opacity: 1; }
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
   }
+  50% {
+    opacity: 1;
+  }
+}
 
-  .touch-manipulation {
-    touch-action: manipulation;
-    cursor: pointer;
+@keyframes tab-fill {
+  from {
+    transform: scaleX(0);
   }
+  to {
+    transform: scaleX(1);
+  }
+}
 
-  /* Min 44px touch target (in addition to visible size) */
-  .touch-target {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px);
   }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+.toast-in {
+  animation: toast-in 0.18s ease-out both;
+}
 
-  .scrollbar-none {
-    scrollbar-width: none;
-  }
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
-
-  .status-stay {
-    border: 1px solid var(--color-border-subtle);
-    background-color: var(--color-bg-surface);
-    color: var(--color-text-secondary);
-  }
-
-  .status-leave {
-    border: 1px solid rgba(245, 158, 11, 0.5);
-    background-color: var(--color-accent-soft);
-    color: var(--color-accent);
-  }
-
-  .status-gone {
-    border: 1px solid var(--color-border-subtle);
-    background-color: var(--color-bg-base-alt);
-    color: var(--color-text-muted);
-  }
-
-  @keyframes radar-run-flash {
-    0% { background-color: #2a0a0c; }
-    50% { background-color: #4a1218; }
-    100% { background-color: #2a0a0c; }
-  }
-
-  .radar-run-flash {
-    animation: radar-run-flash 1s var(--ease-out-snappy) infinite;
-  }
-
-  /* Button tactile: hover scale + focus ring */
-  .btn-tactile {
-    transition: transform 0.2s var(--ease-out-snappy), color 0.2s var(--ease-out-snappy),
-      background-color 0.2s var(--ease-out-snappy), box-shadow 0.2s var(--ease-out-snappy);
-  }
-  .btn-tactile:hover {
-    transform: scale(1.02);
-  }
-  .btn-tactile:active {
-    transform: scale(0.98);
-  }
-  .btn-tactile:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 2px var(--color-bg-base), 0 0 0 4px var(--color-accent);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

@@ -10,6 +10,8 @@ export interface Preferences {
   favoriteStops: BusStop[];
   activeStopCode: string;
   pinnedServices: string[];
+  /** Per-stop walk-time overrides set with the stepper (minutes). */
+  walkOverrides?: Record<string, number>;
 }
 
 /** Walk time in minutes per stop code. Varsity Park & Opp = 8 min; Opp Kent Ridge = 4 min; Kent Ridge Terminal = 8 min. */
@@ -20,8 +22,12 @@ export const WALK_TIME_BY_STOP: Record<string, number> = {
   "16009": 8,  // Kent Ridge Ter
 };
 
-export function getWalkTimeForStop(stopCode: string, fallbackMin: number): number {
-  return WALK_TIME_BY_STOP[stopCode] ?? fallbackMin;
+export function getWalkTimeForStop(
+  stopCode: string,
+  fallbackMin: number,
+  overrides?: Record<string, number>
+): number {
+  return overrides?.[stopCode] ?? WALK_TIME_BY_STOP[stopCode] ?? fallbackMin;
 }
 
 const DEFAULT_PREFERENCES: Preferences = {

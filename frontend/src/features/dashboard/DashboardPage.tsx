@@ -1,251 +1,191 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { RotateCw, CircleHelp } from "lucide-react";
+import clsx from "clsx";
 import { useDashboardData } from "./useDashboardData";
 import { usePreferences } from "../preferences/usePreferences";
-import { useEnrichedServices } from "../action-engine/useActionStatus";
-import { WeatherHeader } from "./components/WeatherHeader";
-import { StopTabBar } from "./components/StopTabBar";
-import { QuickStats } from "./components/QuickStats";
-import { ServiceList } from "./components/ServiceList";
 import { preferencesStore, getWalkTimeForStop } from "../preferences/preferencesStore";
+import { StopHeader } from "./components/StopHeader";
+import { StopTabBar } from "./components/StopTabBar";
+import { ServiceList } from "./components/ServiceList";
+import { Legend } from "./components/Legend";
 import { useNow } from "../../hooks/useNow";
+import { formatClock, isSleepHour } from "../../lib/time";
+import { shuttleLine } from "../../lib/shuttle";
 
 const PRIMARY_STOPS = ["16131", "17019"];
-const ROTATION_INTERVAL_MS = 7_500;
-const WAKE_DURATION_MS = 3 * 60_000; // tap-to-wake lasts 3 minutes
-
-// Image backgrounds per stop code (Psyduck themes)
-const STOP_BACKGROUNDS: Record<string, string> = {
-  "16131": "/stop-bg-1.png",
-  "16009": "/stop-bg-2.png",
-  "17019": "/stop-bg-3.png",
-  "17011": "/stop-bg-4.png",
-};
-const DEFAULT_BG = "linear-gradient(160deg, var(--color-bg-base) 0%, var(--color-bg-base-alt) 50%, #1a1f2e 100%)";
-
-function isSleepTime(now: number): boolean {
-  const d = new Date(now);
-  const h = d.toLocaleString("en-SG", { hour: "numeric", hour12: false, timeZone: "Asia/Singapore" });
-  const hour = Number(h);
-  // Sleep between 1:00 AM and 7:00 AM
-  return hour >= 1 && hour < 7;
-}
+const ROTATE_MS = 10_000; // auto-switch between the two main stops
+const HOLD_MS = 60_000; // after a tap or scroll, stay on the chosen stop this long
+const WAKE_MS = 3 * 60_000; // tap-to-wake at night lasts 3 min
 
 function SleepScreen({ onWake }: { onWake: () => void }) {
   const now = useNow(1_000);
-  const clockTime = new Date(now).toLocaleTimeString("en-SG", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Singapore",
-  });
-
   return (
     <div
-      className="flex h-full flex-col items-center justify-center cursor-pointer select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-base)] transition-transform duration-200 active:scale-[0.99] min-h-[44px] min-w-[44px]"
-      style={{ backgroundColor: "var(--color-bg-base)" }}
+      role="button"
+      tabIndex={0}
+      aria-label="Show bus times"
       onClick={onWake}
-      onTouchStart={onWake}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
           onWake();
         }
       }}
-      role="button"
-      tabIndex={0}
-      aria-label="Tap to wake"
+      className="flex h-full cursor-pointer select-none flex-col items-center justify-center gap-2.5 bg-black text-center text-[#5d6b78]"
     >
-      <p className="text-6xl font-black tabular-nums tracking-tight mb-4 text-[var(--color-text-primary)]/50">
-        {clockTime}
+      <p className="font-display text-[132px] font-bold leading-none tracking-tight text-[#4a5763]">
+        {formatClock(now, false)}
       </p>
-      <p className="text-sm font-medium tracking-widest uppercase text-[var(--color-text-secondary)]">
-        Tap to wake
-      </p>
-      <p className="text-[10px] mt-2 text-[var(--color-text-muted)]">
-        Bus Buddy · Active 7 AM – 1 AM
-      </p>
+      <span className="my-1 h-1 w-16 rounded bg-[#3a3420]" />
+      <p className="text-lg">The board wakes at 7 am. Tap to check buses now.</p>
     </div>
   );
 }
 
 export function DashboardPage() {
   const [prefs, updatePrefs] = usePreferences();
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [rotationProgress, setRotationProgress] = useState(0);
-  const [wakeUntil, setWakeUntil] = useState<number>(0);
-
-  const rotationStartRef = useRef(Date.now());
-  const activeStopRef = useRef(prefs.activeStopCode);
-  const updatePrefsRef = useRef(updatePrefs);
-
   const now = useNow(1_000);
-  const sleeping = isSleepTime(now) && Date.now() > wakeUntil;
 
-  const handleWake = useCallback(() => {
-    setWakeUntil(Date.now() + WAKE_DURATION_MS);
-  }, []);
+  const [wakeUntil, setWakeUntil] = useState(0);
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [holdUntil, setHoldUntil] = useState(0);
+  const [cycle, setCycle] = useState(0);
+  const [, setTick] = useState(0);
+  const [showKey, setShowKey] = useState(false);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
+  const listRef = useRef<HTMLElement>(null);
+
+  const active = prefs.activeStopCode;
+  const stop = prefs.favoriteStops.find((s) => s.code === active) ?? prefs.favoriteStops[0];
+  const walkMin = getWalkTimeForStop(active, prefs.walkTimeMin, prefs.walkOverrides);
+  const sleeping = isSleepHour(now) && now > wakeUntil;
+
+  const { dashboard, weather, loading, error, lastUpdated, isStale, refresh } = useDashboardData(active, walkMin);
+
+  // ── Auto-rotate between the two main stops ──
+  const holding = now < holdUntil;
+  const rotating = autoRotate && !holding && PRIMARY_STOPS.includes(active) && !sleeping;
 
   useEffect(() => {
-    activeStopRef.current = prefs.activeStopCode;
-  }, [prefs.activeStopCode]);
-
-  useEffect(() => {
-    updatePrefsRef.current = updatePrefs;
-  }, [updatePrefs]);
-
-  const walkTimeForStop = getWalkTimeForStop(prefs.activeStopCode, prefs.walkTimeMin);
-  const { dashboard, weather, loading, error, weatherError, lastUpdated, isStale, refresh } =
-    useDashboardData(prefs.activeStopCode, walkTimeForStop);
-
-  const enriched = useEnrichedServices(dashboard?.services ?? [], now);
-
-  useEffect(() => {
-    if (!autoRotate) {
-      setRotationProgress(0);
+    if (!autoRotate || sleeping) return;
+    const wait = holdUntil - Date.now();
+    if (wait > 0) {
+      const t = setTimeout(() => setTick((x) => x + 1), wait + 50);
+      return () => clearTimeout(t);
+    }
+    if (!PRIMARY_STOPS.includes(active)) {
+      updatePrefs({ activeStopCode: PRIMARY_STOPS[0] });
       return;
     }
+    const t = setTimeout(() => {
+      const next = PRIMARY_STOPS[(PRIMARY_STOPS.indexOf(active) + 1) % PRIMARY_STOPS.length];
+      updatePrefs({ activeStopCode: next });
+      setCycle((c) => c + 1);
+    }, ROTATE_MS);
+    return () => clearTimeout(t);
+  }, [autoRotate, holdUntil, active, cycle, sleeping, updatePrefs]);
 
-    rotationStartRef.current = Date.now();
-
-    const tick = setInterval(() => {
-      const elapsed = Date.now() - rotationStartRef.current;
-      const progress = Math.min(elapsed / ROTATION_INTERVAL_MS, 1);
-      setRotationProgress(progress);
-
-      if (progress >= 1) {
-        const currentStop = activeStopRef.current;
-        const currentIdx = PRIMARY_STOPS.indexOf(currentStop);
-        const nextStop =
-          currentIdx !== -1
-            ? PRIMARY_STOPS[(currentIdx + 1) % PRIMARY_STOPS.length]
-            : PRIMARY_STOPS[0];
-        updatePrefsRef.current({ activeStopCode: nextStop });
-        rotationStartRef.current = Date.now();
-        setRotationProgress(0);
-      }
-    }, 100);
-
-    return () => clearInterval(tick);
-  }, [autoRotate]);
+  const hold = useCallback(() => setHoldUntil(Date.now() + HOLD_MS), []);
 
   function handleStopChange(code: string) {
-    if (PRIMARY_STOPS.includes(code)) {
-      rotationStartRef.current = Date.now();
-      setRotationProgress(0);
-      if (!autoRotate) setAutoRotate(true);
-    } else {
-      setAutoRotate(false);
+    hold();
+    if (code !== active) {
+      updatePrefs({ activeStopCode: code });
+      listRef.current?.scrollTo({ top: 0 });
     }
-    updatePrefs({ activeStopCode: code });
   }
 
-  function handleWalkTimeChange(mins: number) {
-    updatePrefs({ walkTimeMin: mins });
+  function handleWalkChange(mins: number) {
+    updatePrefs({ walkOverrides: { ...(prefs.walkOverrides ?? {}), [active]: mins } });
   }
 
-  function handleTogglePin(serviceNo: string) {
-    preferencesStore.togglePin(serviceNo);
+  function handleTogglePin(no: string) {
+    const wasPinned = prefs.pinnedServices.includes(no);
+    preferencesStore.togglePin(no);
+    setToast({ id: Date.now(), text: wasPinned ? `Unpinned ${no}` : `Pinned ${no} to the top` });
   }
 
-  function handleToggleAutoRotate() {
-    setAutoRotate((prev) => {
-      if (!prev) {
-        rotationStartRef.current = Date.now();
-        setRotationProgress(0);
-        if (!PRIMARY_STOPS.includes(prefs.activeStopCode)) {
-          updatePrefsRef.current({ activeStopCode: PRIMARY_STOPS[0] });
-        }
-      }
-      return !prev;
-    });
-  }
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 2200);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  if (sleeping) {
-    return <SleepScreen onWake={handleWake} />;
-  }
+  if (sleeping) return <SleepScreen onWake={() => setWakeUntil(Date.now() + WAKE_MS)} />;
 
-  const bg = STOP_BACKGROUNDS[prefs.activeStopCode] ?? DEFAULT_BG;
-  const isImageBg = typeof bg === "string" && bg.endsWith(".png");
+  const shuttle = shuttleLine(now);
+  const checked = lastUpdated ? formatClock(lastUpdated.getTime()) : null;
 
   return (
-    <div
-      className="flex h-full flex-col overflow-hidden text-[var(--color-text-primary)]"
-      style={
-        isImageBg
-          ? {
-              backgroundImage: `linear-gradient(180deg, rgba(15,20,25,0.6) 0%, rgba(15,20,25,0.4) 100%), url(${bg})`,
-              backgroundSize: "cover",
-              backgroundPosition: "center 70%",
-              transition: "background-image 0.6s var(--ease-out-soft)",
-            }
-          : { background: bg, transition: "background 0.6s var(--ease-out-soft)" }
-      }
-    >
-      <WeatherHeader
+    <div className="flex h-full flex-col">
+      <StopHeader
+        name={stop.label}
+        code={stop.code}
+        walkMin={walkMin}
+        onWalkChange={handleWalkChange}
         weather={weather}
-        weatherError={weatherError}
-        isStale={isStale}
-        loading={loading}
-        onRefresh={refresh}
-        walkTimeMin={walkTimeForStop}
-        onWalkTimeChange={handleWalkTimeChange}
       />
 
       <StopTabBar
         stops={prefs.favoriteStops}
-        activeCode={prefs.activeStopCode}
+        activeCode={active}
+        rotating={rotating}
+        cycleKey={cycle}
         autoRotate={autoRotate}
-        rotationProgress={rotationProgress}
         onStopChange={handleStopChange}
-        onToggleAutoRotate={handleToggleAutoRotate}
+        onToggleAutoRotate={() => {
+          setAutoRotate((v) => !v);
+          setHoldUntil(0);
+        }}
       />
 
-      {enriched.length > 0 && <QuickStats services={enriched} />}
-
-      {error && (
-        <div className="mx-3 mt-2 rounded-xl border border-red-800/50 bg-red-950/40 px-3 py-2.5 text-xs shadow-[var(--shadow-card)]" style={{ color: "#f87171" }}>
-          ⚠️ {error}
-          {error.toLowerCase().includes("backend") && (
-            <span className="mt-1 block opacity-90">
-              Run: <code className="rounded bg-red-900/50 px-1 py-0.5">cd backend && npm run dev</code>
-            </span>
-          )}
-        </div>
-      )}
-
-      <main className="flex-1 overflow-y-auto overscroll-contain">
+      <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain" onScroll={hold} aria-live="polite">
         <ServiceList
-          services={enriched}
+          services={dashboard?.services ?? []}
+          walkMin={walkMin}
+          now={now}
           pinnedServices={prefs.pinnedServices}
           loading={loading}
+          error={error}
           onTogglePin={handleTogglePin}
         />
       </main>
 
-      <footer className="border-t border-[var(--color-border-subtle)] px-3 py-2 flex items-center justify-between text-[11px] text-[var(--color-text-muted)]">
-        <span className="flex items-center gap-1.5">
-          <span
-            className={`inline-block h-1.5 w-1.5 rounded-full ${
-              isStale ? "bg-[var(--color-accent)]" : "bg-emerald-500"
-            } ${!isStale ? "animate-pulse" : ""}`}
-          />
-          <span>
-            {dashboard
-              ? `${dashboard.services.length} services · ${prefs.activeStopCode}`
-              : "Loading…"}
+      <footer className="flex min-h-[42px] shrink-0 flex-wrap items-center justify-between gap-x-3 bg-kerb py-0.5 pl-3 pr-1 text-[15px] text-haze sm:flex-nowrap sm:pl-[18px]">
+        <p className="min-w-0 basis-full truncate sm:basis-auto">
+          {shuttle.lead} <b className="font-bold text-chalk">{shuttle.strong}</b>
+          {shuttle.tail}
+        </p>
+        <div className="ml-auto flex shrink-0 items-center">
+          <span className={clsx("mr-1", isStale && "font-bold text-signal")}>
+            {checked ? (isStale ? `Times may be out of date, last checked ${checked}` : `Checked ${checked}`) : ""}
           </span>
-        </span>
-        <span className="tabular-nums shrink-0">
-          {lastUpdated
-            ? lastUpdated.toLocaleTimeString("en-SG", {
-                hour: "numeric",
-                minute: "2-digit",
-                hour12: true,
-                timeZone: "Asia/Singapore",
-              })
-            : "—"}
-        </span>
+          <button type="button" className="icon-btn text-haze" onClick={() => setShowKey(true)} aria-label="What the board shows">
+            <CircleHelp size={20} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={refresh}
+            disabled={loading}
+            aria-label="Refresh bus times"
+          >
+            <RotateCw size={20} className={loading ? "animate-spin" : ""} />
+          </button>
+        </div>
       </footer>
+
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          className="toast-in fixed bottom-[58px] left-1/2 z-30 rounded-md bg-plate px-[18px] py-2.5 text-[17px] font-bold text-asphalt shadow-lg"
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {showKey && <Legend onClose={() => setShowKey(false)} />}
     </div>
   );
 }

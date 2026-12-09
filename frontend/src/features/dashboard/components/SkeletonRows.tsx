@@ -1,18 +1,22 @@
-export function SkeletonRows({ count = 7 }: { count?: number }) {
+export function SkeletonRows({ count = 5 }: { count?: number }) {
   return (
-    <div className="flex flex-col gap-2 px-3 py-2">
+    <div aria-label="Loading bus times" role="status">
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center gap-2 rounded-xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface)]/80 p-3"
+          className="grid grid-cols-[72px_1fr] items-center gap-3 border-b border-l-[6px] border-b-seam border-l-transparent py-3 pl-3 sm:grid-cols-[88px_1fr_auto] sm:gap-4"
+          style={{ opacity: 1 - i * 0.14 }}
         >
-          <div className="skeleton h-7 w-12 rounded-md shrink-0" />
-          <div className="flex flex-1 gap-2">
-            <div className="skeleton h-4 w-10 rounded" />
-            <div className="skeleton h-4 w-10 rounded opacity-60" />
-            <div className="skeleton h-4 w-10 rounded opacity-40" />
+          <div className="skeleton h-[42px] w-[70px] sm:w-[82px]" />
+          <div className="space-y-2">
+            <div className="skeleton h-5 w-40" />
+            <div className="skeleton h-3.5 w-28" />
           </div>
-          <div className="skeleton h-7 w-16 rounded-lg shrink-0" />
+          <div className="hidden gap-3 sm:flex">
+            <div className="skeleton h-8 w-14" />
+            <div className="skeleton h-8 w-14" />
+            <div className="skeleton h-8 w-14" />
+          </div>
         </div>
       ))}
     </div>

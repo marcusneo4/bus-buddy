@@ -1,137 +1,93 @@
 import { Suspense, lazy, useState } from "react";
+import { BusFront, CarFront, Route } from "lucide-react";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { BusTypeIcon } from "./features/dashboard/components/BusTypeIcon";
+import { useNow } from "./hooks/useNow";
+import { formatClock } from "./lib/time";
 
-const DrivingPage = lazy(async () => {
-  const module = await import("./features/driving/DrivingPage");
-  return { default: module.DrivingPage };
-});
-
-const ShuttleRadarPage = lazy(async () => {
-  const module = await import("./features/shuttle-radar/ShuttleRadarPage");
-  return { default: module.ShuttleRadarPage };
-});
+const DrivingPage = lazy(async () => ({ default: (await import("./features/driving/DrivingPage")).DrivingPage }));
+const ShuttleRadarPage = lazy(async () => ({
+  default: (await import("./features/shuttle-radar/ShuttleRadarPage")).ShuttleRadarPage,
+}));
 
 type AppMode = "bus" | "driving" | "shuttle-radar";
+const MODE_KEY = "busBuddyMode_v1";
 
-function LexusBadge({ className = "" }: { className?: string }) {
+const MODES: { id: AppMode; label: string; Icon: typeof BusFront }[] = [
+  { id: "bus", label: "Buses", Icon: BusFront },
+  { id: "driving", label: "Roads", Icon: CarFront },
+  { id: "shuttle-radar", label: "Shuttle", Icon: Route },
+];
+
+function loadMode(): AppMode {
+  try {
+    const m = localStorage.getItem(MODE_KEY);
+    if (m === "bus" || m === "driving" || m === "shuttle-radar") return m;
+  } catch {
+    /* private mode */
+  }
+  return "bus";
+}
+
+function Clock() {
+  const now = useNow(1_000);
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      aria-label="Lexus logo"
-      role="img"
-    >
-      <ellipse
-        cx="12"
-        cy="12"
-        rx="9"
-        ry="6.8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-      />
-      <path
-        d="M9.7 8.2v7h6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <time className="font-display text-[28px] font-extrabold leading-none tracking-tight" aria-label="Time now">
+      {formatClock(now, false)}
+    </time>
   );
 }
 
 export default function App() {
-  const [mode, setMode] = useState<AppMode>("bus");
+  const [mode, setModeState] = useState<AppMode>(loadMode);
+  const setMode = (m: AppMode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* ignore */
+    }
+  };
 
   return (
-    <div className="flex h-full flex-col bg-[var(--color-bg-base)] text-[var(--color-text-primary)]">
-      <header className="relative shrink-0 border-b border-[var(--color-border-subtle)] bg-gradient-to-r from-[var(--color-bg-base-alt)] via-[var(--color-bg-base)] to-[var(--color-bg-base-alt)]/95 px-3 pb-3 pt-2.5 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)] text-[var(--color-accent)] shadow-[var(--shadow-floating)]">
-              <BusTypeIcon type="double" className="h-5 w-7" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-[11px] font-semibold tracking-[0.16em] text-[var(--color-text-muted)] uppercase">
-                Bus Buddy
-              </span>
-              <span className="text-sm font-black tracking-wide">
-                Campus Travel Console
-              </span>
-            </div>
-          </div>
-          <div className="hidden min-[420px]:flex items-center gap-1.5 rounded-2xl border border-[var(--color-border-subtle)] bg-[var(--color-bg-surface-elevated)]/80 px-1.5 py-1 shadow-[var(--shadow-card)]">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="text-[10px] font-medium text-[var(--color-text-secondary)]">
-              Live LTA · Tap a mode
-            </span>
-          </div>
+    <div className="flex h-full flex-col bg-asphalt text-chalk">
+      <header className="flex h-[46px] shrink-0 items-center gap-3 border-b border-seam px-3 sm:px-[18px]">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="plate h-[26px] w-[34px] text-[17px]" aria-hidden>
+            BB
+          </span>
+          <span className="hidden font-display text-[22px] font-extrabold leading-none tracking-tight min-[560px]:inline">
+            Bus Buddy
+          </span>
         </div>
 
-        <nav
-          className="mt-3 flex items-stretch gap-1.5 rounded-2xl bg-[var(--color-bg-surface)]/90 p-1.5 shadow-[var(--shadow-card)]"
-          role="tablist"
-          aria-label="App modes"
-        >
-          <button
-            onClick={() => setMode("bus")}
-            role="tab"
-            aria-selected={mode === "bus"}
-            className={`btn-tactile touch-target flex flex-[1.3] items-center justify-center gap-2 rounded-xl px-2 py-2 text-[11px] font-semibold [transition-timing-function:var(--ease-out-snappy)] ${
-              mode === "bus"
-                ? "bg-[var(--color-accent)] text-[var(--color-bg-base)] shadow-[var(--shadow-card-hover)]"
-                : "bg-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
-            }`}
-          >
-            <BusTypeIcon type="double" className="h-4 w-7 shrink-0" />
-            <span className="tracking-wide">Bus board</span>
-          </button>
-
-          <button
-            onClick={() => setMode("driving")}
-            role="tab"
-            aria-selected={mode === "driving"}
-            className={`btn-tactile touch-target flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold [transition-timing-function:var(--ease-out-snappy)] ${
-              mode === "driving"
-                ? "bg-[var(--color-bg-surface-elevated)] text-[var(--color-accent)] shadow-[var(--shadow-card-hover)]"
-                : "bg-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
-            }`}
-          >
-            <LexusBadge className="h-4 w-4 shrink-0" />
-            <span className="tracking-wide">Road jam</span>
-          </button>
-
-          <button
-            onClick={() => setMode("shuttle-radar")}
-            role="tab"
-            aria-selected={mode === "shuttle-radar"}
-            className={`btn-tactile touch-target flex flex-[0.9] items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold [transition-timing-function:var(--ease-out-snappy)] ${
-              mode === "shuttle-radar"
-                ? "bg-[var(--color-bg-surface-elevated)] text-[var(--color-accent)] shadow-[var(--shadow-card-hover)]"
-                : "bg-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text-secondary)]"
-            }`}
-          >
-            <span className="text-sm leading-none" aria-hidden>
-              🛰️
-            </span>
-            <span className="tracking-wide">Shuttle</span>
-          </button>
+        <nav className="flex min-w-0 flex-1 justify-center gap-1" role="tablist" aria-label="Mode">
+          {MODES.map(({ id, label, Icon }) => {
+            const on = mode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setMode(id)}
+                className={`flex min-h-[38px] min-w-0 items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-bold sm:px-3 transition-colors ${
+                  on ? "bg-kerb-hi text-chalk" : "text-haze hover:text-chalk"
+                }`}
+              >
+                <Icon size={18} strokeWidth={2.2} className={`hidden min-[440px]:block ${on ? "text-lane" : ""}`} aria-hidden />
+                <span className={on ? "border-b-2 border-lane min-[440px]:border-0" : ""}>{label}</span>
+              </button>
+            );
+          })}
         </nav>
+
+        <Clock />
       </header>
 
-      <div className="flex-1 min-h-0">
+      <div className="min-h-0 flex-1">
         {mode === "bus" && <DashboardPage />}
         {mode !== "bus" && (
-          <Suspense
-            fallback={
-              <div className="flex h-full items-center justify-center text-sm font-semibold text-[var(--color-text-muted)]">
-                Loading mode…
-              </div>
-            }
-          >
+          <Suspense fallback={<p className="p-6 text-lg text-haze">Loading…</p>}>
             {mode === "driving" && <DrivingPage />}
             {mode === "shuttle-radar" && <ShuttleRadarPage />}
           </Suspense>
