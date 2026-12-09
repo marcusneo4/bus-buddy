@@ -1,40 +1,54 @@
-# Design System — Bus Aunty Dashboard
+# Design system: Bus Buddy
+
+One look for the Lite board (`frontend/public/lite/index.html`) and the React app (`/app`).
 
 ## Direction
-- **Personality:** Data & clarity · Real-time transit
-- **Foundation:** Cool (slate/zinc), dark-first
-- **Depth:** Borders-only, subtle elevation via border opacity
+Singapore street signage. Wet-asphalt blue-grey base, service numbers on white enamel
+plates like the tiles on a bus-stop pole, bus-lane yellow for "go", roadside green for
+"you have time". The plate is the one loud thing; everything around it stays quiet.
+No wallpapers, no emoji icons, no brand logos.
 
-## Tokens
+## Colour
+| Token    | Hex       | Use                                  |
+|----------|-----------|--------------------------------------|
+| asphalt  | `#1b2631` | page                                 |
+| kerb     | `#223140` | tab strips, footers, sheets          |
+| kerb-hi  | `#2a3b4c` | hover, active mode button            |
+| seam     | `#2f4254` | dividers, empty meter pips           |
+| plate    | `#f4f6f1` | service-number plates, toasts        |
+| chalk    | `#e9eef3` | primary text                         |
+| haze     | `#97a7b8` | secondary text, pictograms           |
+| dusk     | `#6c7d8e` | can't make it, idle icons            |
+| lane     | `#ffc72c` | leave within 5 min, heavy traffic    |
+| verge    | `#84dcaa` | you have time, clear roads           |
+| signal   | `#ff8a7a` | errors, stale data, full bus, jams   |
 
-### Spacing
-- Base: **8px**
-- Scale: 4, 8, 12, 16, 24, 32
+In Tailwind these are `bg-asphalt`, `text-lane`, `border-l-verge` and so on (`src/index.css` `@theme`).
 
-### Colors
-- **Background:** black (page), zinc-950 (panels), zinc-900 (cards)
-- **Border:** zinc-800 default, zinc-700 focus/hover
-- **Foreground:** white (primary text), zinc-400 (secondary), zinc-600 (muted)
-- **Accent:** amber (leave/urgent), sky (double deck), violet (bendy), emerald (seats)
+## Type
+Barlow, self-hosted in `/lite/fonts`.
+- Barlow Condensed 700/800 (`font-display`): plates, instructions, times, clock, headings.
+- Barlow Semi Condensed 500/700 (`font-sans`): everything else. 15px minimum on the 7" screen.
+- Tabular numerals everywhere. Sentence case; no all-caps labels.
 
-### Typography
-- **Numbers:** tabular-nums everywhere for alignment
-- **Service number:** text-2xl font-black
-- **Labels:** text-sm font-semibold; muted text-xs
+## Status language
+Rows carry a 6px left bar in the status colour, and the instruction text uses the same colour.
+`Leave now` / `Leave in N min` (lane when ≤5, verge otherwise) / `Too close to catch` (dusk).
+The target bus is computed client-side from walk time (`features/action-engine/plan.ts`,
+mirrored in the Lite script) and rows sort by it, pinned first.
 
-### Components
-- **Card:** border 1px, rounded-xl (12px), padding 16px, gap 12px
-- **Button (icon):** 36px touch target, rounded-lg, border zinc-700
-- **Chip / Badge:** rounded-lg, px-2.5 py-1.5, border zinc-700/60
-- **Input:** rounded-lg, border zinc-700, focus border-zinc-500, py-2
+## Pictograms
+- Deck: outlined body, filled windows and wheels, `currentColor` (`BusTypeIcon`, Lite sprite).
+- Crowd: three pips. 1 verge = seats, 2 lane = standing, 3 signal = full (`.load[data-l]`).
+- Expressways: green road-sign shield with the code (`.shield`).
+- UI icons: lucide, 18–20px, stroke 2.
 
-### Motion
-- **Transitions:** 200ms for borders/opacity
-- **Leave state:** subtle pulse on badge
-- **List:** optional stagger (50ms) on first paint
+## Layout (800×480 first)
+App top bar 46px (mark, mode switch, clock) → stop header → one row of stop tabs (kerb,
+plate-white underline that fills while auto-rotating) → rows → footer 42px (shuttle line,
+freshness, key, refresh). Rows ≈60px so 4–5 services show without scrolling.
+Phones: times drop under the instruction; footer wraps.
 
-## Patterns
-- **Next arrival:** First chip in a card = primary (accent border, "Next" label)
-- **Leave progress:** Thin bar (4px) when status = leave; depletes as minsUntilLeave decreases
-- **Quick stats:** Compact strip under controls — "Next: 97 in 2 min" · "3 buses in 5 min"
-- **Empty state:** Centered icon + message + optional hint
+## Motion
+Only the stop-tab fill (auto-rotate countdown), the shuttle marker moving along the line,
+a 180ms toast, and the refresh spinner. All respect `prefers-reduced-motion`.

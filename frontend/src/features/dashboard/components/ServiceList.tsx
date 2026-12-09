@@ -1,68 +1,71 @@
 import { useMemo } from "react";
-import { ServiceCard } from "./ServiceCard";
+import type { ServiceData } from "../../../lib/apiClient";
+import { planService } from "../../action-engine/plan";
+import { ServiceRow } from "./ServiceRow";
 import { SkeletonRows } from "./SkeletonRows";
-import { Legend } from "./Legend";
-import type { EnrichedService } from "../../action-engine/useActionStatus";
 
 interface Props {
-  services: EnrichedService[];
+  services: ServiceData[];
+  walkMin: number;
+  now: number;
   pinnedServices: string[];
   loading: boolean;
+  error: string | null;
   onTogglePin: (serviceNo: string) => void;
 }
 
-export function ServiceList({
-  services,
-  pinnedServices,
-  loading,
-  onTogglePin,
-}: Props) {
-  const pinnedSet = useMemo(() => new Set(pinnedServices), [pinnedServices]);
-
-  // Pinned first, then sorted by service number — must run before early returns (Rules of Hooks)
-  const sorted = useMemo(
-    () =>
-      [...services].sort((a, b) => {
-        const aPinned = pinnedSet.has(a.serviceNo) ? 0 : 1;
-        const bPinned = pinnedSet.has(b.serviceNo) ? 0 : 1;
-        if (aPinned !== bPinned) return aPinned - bPinned;
-        return a.serviceNo.localeCompare(b.serviceNo, undefined, { numeric: true });
-      }),
-    [services, pinnedSet]
+function Note({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="ml-0 mt-[18px] max-w-[34em] border-l-[6px] border-seam py-10 pl-6 pr-7">
+      <p className="mb-2 font-display text-[30px] font-bold leading-[1.1]">{title}</p>
+      <p className="text-lg text-haze">{body}</p>
+    </div>
   );
+}
 
-  if (loading && services.length === 0) {
-    return <SkeletonRows count={7} />;
+export function ServiceList({ services, walkMin, now, pinnedServices, loading, error, onTogglePin }: Props) {
+  const pinned = useMemo(() => new Set(pinnedServices), [pinnedServices]);
+
+  // Pinned first, then by the bus you'd actually catch, soonest first.
+  const rows = useMemo(() => {
+    return services
+      .map((s) => ({ s, plan: planService(s.arrivals.slice(0, 3), walkMin, now) }))
+      .sort((a, b) => {
+        const ap = pinned.has(a.s.serviceNo) ? 0 : 1;
+        const bp = pinned.has(b.s.serviceNo) ? 0 : 1;
+        if (ap !== bp) return ap - bp;
+        if (a.plan.sortKey !== b.plan.sortKey) return a.plan.sortKey - b.plan.sortKey;
+        return a.s.serviceNo.localeCompare(b.s.serviceNo, undefined, { numeric: true });
+      });
+  }, [services, walkMin, now, pinned]);
+
+  if (loading && services.length === 0 && !error) return <SkeletonRows count={5} />;
+
+  if (error && services.length === 0) {
+    return <Note title="Can't get bus times" body={`${error} The board retries by itself.`} />;
   }
 
   if (services.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 px-4 py-16 text-center">
-        <span className="text-4xl" aria-hidden>🚌</span>
-        <p className="text-sm font-semibold text-[var(--color-text-muted)]">No services at this stop</p>
-        <p className="text-xs max-w-[220px] text-[var(--color-text-muted)]">
-          Tap refresh or wait for the next auto-update.
-        </p>
-      </div>
+      <Note
+        title="No buses due at this stop"
+        body="LTA has no arrivals listed right now. Late at night this is normal; otherwise try another stop above."
+      />
     );
   }
 
   return (
-    <div className="flex flex-col gap-2 px-3 py-2">
-      {sorted.map((svc, idx) => (
-        <div
-          key={svc.serviceNo}
-          className="dashboard-card-enter opacity-0"
-          style={{ animationDelay: `${Math.min(idx * 50, 400)}ms` }}
-        >
-          <ServiceCard
-            service={svc}
-            isPinned={pinnedSet.has(svc.serviceNo)}
-            onTogglePin={onTogglePin}
-          />
-        </div>
+    <div>
+      {rows.map(({ s, plan }) => (
+        <ServiceRow
+          key={s.serviceNo}
+          service={s}
+          plan={plan}
+          now={now}
+          isPinned={pinned.has(s.serviceNo)}
+          onTogglePin={onTogglePin}
+        />
       ))}
-      <Legend />
     </div>
   );
 }

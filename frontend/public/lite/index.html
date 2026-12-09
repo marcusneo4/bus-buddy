@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#1e2a36">
+<meta name="theme-color" content="#1b2631">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b2631'/%3E%3Crect x='5' y='9' width='22' height='14' rx='3' fill='%23f4f6f1'/%3E%3Crect x='5' y='25' width='22' height='3' rx='1.5' fill='%23ffc72c'/%3E%3C/svg%3E">
 <title>Bus Buddy</title>
 <link rel="preload" href="/lite/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <!--
@@ -31,10 +32,11 @@
 
   :root {
     /* Street palette */
-    --asphalt: #1e2a36;   /* page */
-    --kerb:    #253442;   /* raised surfaces: tabs strip, footer */
-    --seam:    #34485b;   /* dividers */
-    --plate:   #f3f5f2;   /* service-number plates */
+    --asphalt: #1b2631;   /* page */
+    --kerb:    #223140;   /* raised surfaces: tabs strip, footer */
+    --seam:    #2f4254;   /* dividers */
+    --plate:   #f4f6f1;   /* service-number plates */
+    --plate-edge: #c9d1cf;
     --chalk:   #e9eef3;   /* primary text */
     --haze:    #97a7b8;   /* secondary text */
     --lane:    #ffc72c;   /* go now: bus-lane yellow */
@@ -69,9 +71,11 @@
     font: 800 38px/1 var(--display); letter-spacing: -.005em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  #stopMeta { color: var(--haze); font-size: 15px; margin-top: 2px; }
+  #stopMeta { color: var(--haze); font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .now { display: flex; align-items: flex-end; gap: 18px; flex: none; text-align: right; }
-  #weather { color: var(--haze); font-size: 15px; line-height: 1.15; }
+  #weather { display: flex; align-items: center; gap: 8px; color: var(--haze); font-size: 15px; line-height: 1.15; }
+  #weather svg { width: 30px; height: 30px; flex: none; color: var(--haze); }
+  #weather.wet svg { color: var(--lane); }
   #weather b { display: block; font: 700 26px/1 var(--display); color: var(--chalk); }
   #weather.wet b { color: var(--lane); }
   #clock { font: 800 44px/0.9 var(--display); letter-spacing: -.01em; }
@@ -102,7 +106,7 @@
     min-height: 61px; padding: 5px 18px 5px 14px;
     border-bottom: 1px solid var(--seam); border-left: 6px solid transparent;
   }
-  .row.go   { border-left-color: var(--lane); }
+  .row.go   { border-left-color: var(--lane); background: linear-gradient(90deg, rgba(255,199,44,.09), rgba(255,199,44,0) 70%); }
   .row.stay { border-left-color: var(--verge); }
   .row.gone { border-left-color: var(--dusk); }
   .row.none { opacity: .5; }
@@ -111,11 +115,11 @@
   .plate {
     position: relative; justify-self: start;
     min-width: 84px; padding: 2px 10px 1px; border-radius: 5px;
-    background: var(--plate); color: var(--asphalt);
+    background: linear-gradient(180deg, #ffffff 0%, var(--plate) 55%, #e6eae5 100%); color: #15202a;
     font: 800 40px/1.05 var(--display); letter-spacing: -.01em; text-align: center;
-    box-shadow: inset 0 0 0 2px #d9ded9;
+    box-shadow: inset 0 0 0 1.5px var(--plate-edge), 0 2px 0 rgba(0,0,0,.28);
   }
-  .row.none .plate, .row.gone .plate { background: #c9d0cf; }
+  .row.none .plate, .row.gone .plate { background: #aeb8bb; color: #2a3641; box-shadow: inset 0 0 0 1.5px #98a3a7; }
   .plate.pinned::before {
     content: ""; position: absolute; top: 0; right: 0;
     border-style: solid; border-width: 0 16px 16px 0; border-color: transparent var(--lane) transparent transparent;
@@ -133,14 +137,18 @@
   .t { width: 74px; text-align: right; }
   .t b { font: 700 32px/1 var(--display); }
   .t b small { font: 500 15px var(--text); color: var(--haze); margin-left: 2px; }
-  .t span { display: block; font-size: 13px; color: var(--haze); white-space: nowrap; }
-  .t span.standing { color: var(--chalk); }
-  .t span.full { color: var(--signal); }
+  .t .meta { display: flex; justify-content: flex-end; align-items: center; gap: 5px; height: 14px; margin-top: 3px; color: var(--haze); }
+  .deck { height: 11px; width: auto; display: block; }
+  .load { display: flex; gap: 2px; }
+  .load i { width: 4px; height: 9px; border-radius: 1px; background: var(--seam); }
+  .load[data-l="seats"] i:nth-child(-n+1)    { background: var(--verge); }
+  .load[data-l="standing"] i:nth-child(-n+2) { background: var(--lane); }
+  .load[data-l="full"] i                     { background: var(--signal); }
   .t.target b { color: var(--chalk); }
   .t.missed { opacity: .38; }
 
-  .note { padding: 48px 28px; max-width: 34em; }
-  .note b { display: block; font: 700 30px/1.1 var(--display); margin-bottom: 6px; }
+  .note { padding: 44px 28px 44px 24px; max-width: 34em; border-left: 6px solid var(--seam); margin: 18px 0 0; }
+  .note b { display: block; font: 700 32px/1.1 var(--display); margin-bottom: 8px; }
   .note span { color: var(--haze); font-size: 18px; }
 
   /* ── Footer: condo shuttle + data freshness ── */
@@ -174,8 +182,9 @@
     flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
   }
   body.asleep #sleep { display: flex; }
-  #sleepClock { font: 700 120px/1 var(--display); color: #46525d; }
+  #sleepClock { font: 700 132px/1 var(--display); color: #4a5763; letter-spacing: -.01em; }
   #sleep p { font-size: 18px; }
+  #sleep .bar { width: 64px; height: 4px; border-radius: 2px; background: #3a3420; margin: 6px 0 4px; }
 
   @media (prefers-reduced-motion: reduce) {
     .tab.rotating::after { animation: none; transform: scaleX(1); }
@@ -192,10 +201,23 @@
     .plate { font-size: 32px; min-width: 70px; }
     .times { grid-column: 2; }
     .t { width: auto; min-width: 64px; text-align: left; }
+    .t .meta { justify-content: flex-start; }
+    .foot { flex-wrap: wrap; row-gap: 0; padding-top: 6px; padding-bottom: 6px; }
+    #shuttle { white-space: normal; flex-basis: 100%; }
+    .fresh { margin-left: auto; }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="deck-single" viewBox="0 0 22 12"><rect x="1" y="1" width="20" height="8" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="3.2" y="3.1" width="12.6" height="2.4" rx=".6" fill="currentColor"/><rect x="17.4" y="3.1" width="1.9" height="4" rx=".5" fill="currentColor"/><circle cx="5.6" cy="10.2" r="1.6" fill="currentColor"/><circle cx="16.4" cy="10.2" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="deck-double" viewBox="0 0 22 12"><rect x="1" y=".7" width="20" height="8.7" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="3.2" y="2.4" width="16" height="1.9" rx=".5" fill="currentColor"/><rect x="3.2" y="5.6" width="12.6" height="1.9" rx=".5" fill="currentColor"/><rect x="17.4" y="5.6" width="1.9" height="2.3" rx=".5" fill="currentColor"/><circle cx="5.6" cy="10.4" r="1.5" fill="currentColor"/><circle cx="16.4" cy="10.4" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="deck-bendy" viewBox="0 0 33 12"><rect x="1" y="1" width="14" height="8" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="18" y="1" width="14" height="8" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M15.6 2.5v5M17.4 2.5v5" stroke="currentColor" stroke-width="1"/><rect x="3" y="3.1" width="10" height="2.4" rx=".6" fill="currentColor"/><rect x="20" y="3.1" width="7.6" height="2.4" rx=".6" fill="currentColor"/><rect x="28.4" y="3.1" width="1.9" height="4" rx=".5" fill="currentColor"/><circle cx="5" cy="10.2" r="1.5" fill="currentColor"/><circle cx="21.5" cy="10.2" r="1.5" fill="currentColor"/><circle cx="28.4" cy="10.2" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="wx-sunny" viewBox="0 0 32 32"><circle cx="16" cy="16" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M6.8 25.2l2.8-2.8M22.4 9.6l2.8-2.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="wx-cloudy" viewBox="0 0 32 32"><path d="M9.5 24h13a5.5 5.5 0 0 0 .6-11A7.5 7.5 0 0 0 8.8 15.2 4.4 4.4 0 0 0 9.5 24z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="wx-rain" viewBox="0 0 32 32"><path d="M9.5 19h13a5.5 5.5 0 0 0 .6-11A7.5 7.5 0 0 0 8.8 10.2 4.4 4.4 0 0 0 9.5 19z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11 23l-1.5 4M17 23l-1.5 4M23 23l-1.5 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
 <header class="top">
   <div class="where">
     <h1 id="stopName">Bus Buddy</h1>
@@ -223,7 +245,8 @@
 
 <div id="sleep" role="button" tabindex="0" aria-label="Show bus times">
   <div id="sleepClock">--:--</div>
-  <p>Buses resume at 7 am. Tap to check now.</p>
+  <div class="bar"></div>
+  <p>The board wakes at 7 am. Tap to check buses now.</p>
 </div>
 
 <script>
@@ -336,7 +359,7 @@
     return { say: "Too close to catch", sub: "No later bus shown yet" };
   }
   function crowdWord(c) { return c === "seats" ? "seats" : c === "standing" ? "standing" : c === "full" ? "full" : ""; }
-  function typeWord(t) { return t === "double" ? "double" : t === "bendy" ? "bendy" : ""; }
+  function typeWord(t) { return t === "double" ? "double" : t === "bendy" ? "bendy" : t === "single" ? "single" : ""; }
 
   // ── Condo shuttle (fixed timetable from the old Shuttle mode) ──────────────
   // Leaves Varsity Park every 30 min from 6:00 am; last run 7:30 pm; loop takes 20 min.
@@ -428,7 +451,8 @@
       state.weather = {
         temp: Math.round(Number(w.temperatureC) || 0),
         rain: Math.max(0, Math.min(100, Math.round(Number(w.rainProbabilityPct) || 0))),
-        wet: w.ambiance === "rain"
+        wet: w.ambiance === "rain",
+        amb: w.ambiance
       };
       state.weatherAt = Date.now();
       renderWeather();
@@ -462,8 +486,9 @@
     if (!w) { els.weather.innerHTML = ""; return; }
     var umbrella = w.wet || w.rain >= 50;
     els.weather.className = umbrella ? "wet" : "";
-    els.weather.innerHTML = "<b>" + w.temp + "°</b><span>" +
-      (umbrella ? "Take an umbrella, " + w.rain + "% rain" : w.rain + "% chance of rain") + "</span>";
+    var icon = w.wet ? "rain" : w.amb === "sunny" ? "sunny" : "cloudy";
+    els.weather.innerHTML = '<svg aria-hidden="true"><use href="#wx-' + icon + '"/></svg><div><b>' + w.temp + "°</b><span>" +
+      (umbrella ? "Take an umbrella, " + w.rain + "% rain" : w.rain + "% chance of rain") + "</span></div>";
   }
 
   function sortKey(svc, walk, now) {
@@ -491,7 +516,7 @@
       return;
     }
     if (!entry.services.length) {
-      els.list.innerHTML = '<div class="note"><b>No buses running here now</b><span>LTA lists no services for this stop at the moment. Try another stop above.</span></div>';
+      els.list.innerHTML = '<div class="note"><b>No buses due at this stop</b><span>LTA has no arrivals listed right now. Late at night this is normal; otherwise try another stop above.</span></div>';
       return;
     }
     var now = Date.now(), frag = document.createDocumentFragment();
@@ -500,8 +525,11 @@
       row.className = "row";
       row.setAttribute("data-svc", svc.no);
       var times = svc.arrivals.map(function (a) {
-        var extra = [crowdWord(a.crowd), typeWord(a.type)].filter(Boolean).join(", ");
-        return '<div class="t"><b></b><span class="' + esc(a.crowd) + '">' + esc(extra) + "</span></div>";
+        var label = [typeWord(a.type) && typeWord(a.type) + " deck", crowdWord(a.crowd)].filter(Boolean).join(", ");
+        var deck = typeWord(a.type);
+        var glyph = deck ? '<svg class="deck" viewBox="0 0 ' + (deck === "bendy" ? 33 : 22) + ' 12"><use href="#deck-' + deck + '"/></svg>' : "";
+        var load = a.crowd === "unknown" ? "" : '<span class="load" data-l="' + esc(a.crowd) + '"><i></i><i></i><i></i></span>';
+        return '<div class="t" title="' + esc(label) + '"><b></b><span class="meta">' + glyph + load + "</span></div>";
       }).join("");
       row.innerHTML =
         '<div class="plate' + (state.pinned.indexOf(svc.no) !== -1 ? " pinned" : "") + '">' + esc(svc.no) + "</div>" +
