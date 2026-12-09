@@ -10,7 +10,18 @@
     {
       "source": "/lite",
       "destination": "/lite/index.html"
+    },
+    {
+      "source": "/app",
+      "destination": "/index.html"
     }
   ],
-  "framework": null
+  "framework": null,
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/lite/",
+      "permanent": false
+    }
+  ]
 }
