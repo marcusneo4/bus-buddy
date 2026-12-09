@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b0d10">
+<title>Bus Buddy Lite</title>
+<!--
+  Bus Buddy Lite: a single-file kiosk board for a Raspberry Pi + 7" touch screen.
+  No framework, no build step, no external requests except /api on the same origin.
+  Data: GET /api/dashboard?stopCode=&walkTimeMin= (Vercel function, LTA key stays server-side).
+  Polls every 60 s; a 1 s tick recomputes countdowns locally from the arrival timestamps.
+-->
+<style>
+  :root {
+    --bg: #0b0d10; --panel: #14171c; --row: #181c22; --line: #262b33;
+    --text: #f2f4f7; --muted: #8a93a0; --dim: #59616c;
+    --go: #f5a524; --stay: #3ecf8e; --gone: #59616c; --warn: #ff6b6b;
+    --seats: #3ecf8e; --standing: #f5c84c; --full: #ff6b6b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+  body {
+    font: 16px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
+    font-variant-numeric: tabular-nums;
+    display: flex; flex-direction: column;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  body.kiosk { cursor: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 14px; border-bottom: 1px solid var(--line); flex: none;
+  }
+  .brand { font-weight: 800; font-size: 18px; letter-spacing: .02em; }
+  .brand small { color: var(--muted); font-weight: 600; font-size: 12px; margin-left: 6px; }
+  #clock { font-size: 22px; font-weight: 700; }
+  #date { color: var(--muted); font-size: 13px; margin-right: 8px; }
+
+  nav { display: flex; gap: 6px; padding: 8px 10px; flex: none; }
+  .tab {
+    flex: 1; min-height: 52px; padding: 6px 8px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab small { font-size: 11px; font-weight: 600; color: var(--dim); }
+  .tab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .tab.active small { color: #444b55; }
+  .tab .err { color: var(--warn); }
+
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 6px; -webkit-overflow-scrolling: touch; }
+  .row {
+    display: grid; grid-template-columns: 88px 168px 1fr; align-items: center; gap: 10px;
+    min-height: 60px; padding: 6px 12px; margin-bottom: 6px;
+    background: var(--row); border: 1px solid var(--line); border-left-width: 5px; border-radius: 10px;
+  }
+  .row.go { border-left-color: var(--go); }
+  .row.stay { border-left-color: var(--stay); }
+  .row.gone { border-left-color: var(--gone); }
+  .row.none { border-left-color: var(--line); opacity: .55; }
+  .svc { font-size: 34px; font-weight: 900; letter-spacing: -.01em; }
+  .badge { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+  .badge small { display: block; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .go .badge { color: var(--go); }
+  .stay .badge { color: var(--stay); }
+  .gone .badge, .none .badge { color: var(--gone); }
+  .arr { display: flex; gap: 8px; justify-content: flex-end; }
+  .chip {
+    min-width: 78px; padding: 4px 8px; border-radius: 8px; background: var(--panel);
+    border: 1px solid var(--line); text-align: center;
+  }
+  .chip.target { border-color: #4a5260; background: #1f242c; }
+  .chip.missed { opacity: .4; }
+  .chip b { display: block; font-size: 22px; font-weight: 800; }
+  .chip span { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--dim); }
+  .dot.seats { background: var(--seats); } .dot.standing { background: var(--standing); } .dot.full { background: var(--full); }
+  .chip.est b { color: var(--muted); }   /* not GPS-monitored: scheduled estimate */
+
+  .msg { padding: 40px 16px; text-align: center; color: var(--muted); font-size: 18px; }
+  .msg b { display: block; color: var(--text); font-size: 20px; margin-bottom: 6px; }
+
+  footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 6px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); flex: none;
+  }
+  #stale { color: var(--warn); font-weight: 700; display: none; }
+  #stale.on { display: inline; }
+  #refresh {
+    min-height: 40px; min-width: 96px; padding: 0 14px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--panel); font-weight: 700; color: var(--text);
+  }
+  #refresh:active, .tab:active { opacity: .7; }
+
+  /* Narrow screens (phone testing): stack the arrival chips under the badge. */
+  @media (max-width: 560px) {
+    .row { grid-template-columns: 72px 1fr; }
+    .svc { font-size: 28px; }
+    .arr { grid-column: 1 / -1; justify-content: flex-start; }
+    #date { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">🚌 Bus Buddy <small>Lite</small></div>
+  <div><span id="date"></span><span id="clock">--:--</span></div>
+</header>
+
+<nav id="tabs" role="tablist" aria-label="Bus stops"></nav>
+
+<main id="list" aria-live="polite"><div class="msg">Loading buses…</div></main>
+
+<footer>
+  <span><span id="updated">Not updated yet</span> · <span id="next"></span> <span id="stale">⚠ data stale</span></span>
+  <button id="refresh" type="button">↻ Refresh</button>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // ── Config (edit here) ─────────────────────────────────────────────────────
+  var CONFIG = {
+    apiBase: "/api",
+    pollMs: 60000,          // bus arrivals: once a minute
+    retryMs: 15000,         // one quick retry after a failed poll
+    staleMs: 3 * 60000,     // show "data stale" after 3 min without success
+    timeoutMs: 10000,
+    goWindowMin: 5,         // leaveAt within 0–5 min => GO NOW
+    stops: [
+      { code: "16131", label: "Opp Kent Ridge Ter", walk: 4 },
+      { code: "16009", label: "Kent Ridge Ter",     walk: 8 },
+      { code: "17019", label: "Varsity Pk",         walk: 8 },
+      { code: "17011", label: "Opp Varsity Pk",     walk: 8 }
+    ]
+  };
+  var TZ = "Asia/Singapore";
+  var STORAGE_KEY = "busBuddyLite_v1";
+
+  // ── State ──────────────────────────────────────────────────────────────────
+  var state = {
+    active: loadActive(),
+    data: {},          // code -> { services, fetchedAt }
+    errors: {},        // code -> message
+    lastSuccess: 0,
+    nextPollAt: 0,
+    inFlight: false
+  };
+  var pollTimer = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var els = { tabs: $("tabs"), list: $("list"), clock: $("clock"), date: $("date"),
+              updated: $("updated"), next: $("next"), stale: $("stale"), refresh: $("refresh") };
+
+  if (/[?&]kiosk=1\b/.test(location.search)) document.body.className = "kiosk";
+
+  function loadActive() {
+    try {
+      var c = localStorage.getItem(STORAGE_KEY);
+      for (var i = 0; i < CONFIG.stops.length; i++) if (CONFIG.stops[i].code === c) return c;
+    } catch (e) { /* private mode */ }
+    return CONFIG.stops[0].code;
+  }
+  function saveActive(code) { try { localStorage.setItem(STORAGE_KEY, code); } catch (e) {} }
+  function stopByCode(code) {
+    for (var i = 0; i < CONFIG.stops.length; i++) if (CONFIG.stops[i].code === code) return CONFIG.stops[i];
+    return CONFIG.stops[0];
+  }
+
+  // ── Pure logic (same rules as backend normalizeBusArrival.computeStatus) ───
+  function minutesUntil(iso, now) {
+    var ms = Date.parse(iso);
+    return isFinite(ms) ? (ms - now) / 60000 : null;
+  }
+  // Returns "go" | "stay" | "gone" | null based on leaveAt = arrival − walk.
+  function statusFor(iso, walkMin, now) {
+    var m = minutesUntil(iso, now);
+    if (m === null) return null;
+    var untilLeave = m - walkMin;
+    if (untilLeave < 0) return "gone";
+    if (untilLeave <= CONFIG.goWindowMin) return "go";
+    return "stay";
+  }
+  function arrivalText(iso, now) {
+    var m = minutesUntil(iso, now);
+    if (m === null) return "–";
+    var r = Math.floor(m);
+    return r <= 0 ? "Arr" : r + " min";
+  }
+  // Index of the first arrival the user can still walk to in time (-1 if none).
+  function targetIndex(arrivals, walkMin, now) {
+    for (var i = 0; i < arrivals.length; i++) {
+      if (statusFor(arrivals[i].at, walkMin, now) !== "gone") return i;
+    }
+    return -1;
+  }
+  function badgeText(status, iso, walkMin, now) {
+    if (status === "go") {
+      var leave = Math.max(0, Math.floor(minutesUntil(iso, now) - walkMin));
+      return { main: "🏃 Go now", sub: leave <= 0 ? "leave this minute" : "leave in " + leave + " min" };
+    }
+    if (status === "stay") {
+      var l2 = Math.floor(minutesUntil(iso, now) - walkMin);
+      return { main: "⏳ Stay", sub: "leave in " + l2 + " min" };
+    }
+    if (status === "gone") return { main: "💨 Missed", sub: "too late to walk" };
+    return { main: "No bus", sub: "not in service" };
+  }
+
+  // ── Networking ─────────────────────────────────────────────────────────────
+  function getJson(url) {
+    var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, CONFIG.timeoutMs);
+    return fetch(url, { signal: ctrl ? ctrl.signal : undefined, cache: "no-store" })
+      .then(function (res) {
+        if (!res.ok) {
+          var msg = res.status === 400 ? "Bad stop code"
+                  : res.status === 502 || res.status === 503 ? "LTA data unavailable"
+                  : res.status === 404 ? "API not found"
+                  : "Server error (" + res.status + ")";
+          throw new Error(msg);
+        }
+        return res.json();
+      }, function (err) {
+        throw new Error(err && err.name === "AbortError" ? "Request timed out" : "Can't reach server");
+      })
+      .finally(function () { clearTimeout(t); });
+  }
+
+  function fetchStop(stop) {
+    var url = CONFIG.apiBase + "/dashboard?stopCode=" + encodeURIComponent(stop.code) +
+              "&walkTimeMin=" + stop.walk;
+    return getJson(url).then(function (json) {
+      var services = (json && Array.isArray(json.services)) ? json.services : [];
+      return services.map(function (s) {
+        var arr = Array.isArray(s.arrivals) ? s.arrivals : [];
+        return {
+          no: String(s.serviceNo || "?"),
+          arrivals: arr.filter(function (a) { return a && typeof a.estimatedArrival === "string"; })
+                       .slice(0, 3)
+                       .map(function (a) {
+                         return { at: a.estimatedArrival, crowd: a.crowdLevel || "unknown",
+                                  type: a.busType || "unknown", live: !!a.isMonitored };
+                       })
+        };
+      });
+    });
+  }
+
+  function pollAll() {
+    if (state.inFlight) return;
+    state.inFlight = true;
+    els.refresh.disabled = true;
+    els.refresh.textContent = "…";
+    clearTimeout(pollTimer);
+
+    Promise.all(CONFIG.stops.map(function (stop) {
+      return fetchStop(stop).then(function (services) {
+        state.data[stop.code] = { services: services, fetchedAt: Date.now() };
+        delete state.errors[stop.code];
+        return true;
+      }, function (err) {
+        state.errors[stop.code] = err.message;
+        return false;
+      });
+    })).then(function (results) {
+      var anyOk = results.indexOf(true) !== -1;
+      if (anyOk) state.lastSuccess = Date.now();
+      var delay = anyOk ? CONFIG.pollMs : CONFIG.retryMs;
+      // After a failed retry, fall back to the normal cycle.
+      if (!anyOk && state.retried) delay = CONFIG.pollMs;
+      state.retried = !anyOk && !state.retried;
+      schedule(delay);
+      state.inFlight = false;
+      els.refresh.disabled = false;
+      els.refresh.textContent = "↻ Refresh";
+      renderTabs();
+      renderList();
+      tick();
+    });
+  }
+
+  function schedule(delay) {
+    clearTimeout(pollTimer);
+    state.nextPollAt = Date.now() + delay;
+    pollTimer = setTimeout(pollAll, delay);
+  }
+
+  // ── Rendering ──────────────────────────────────────────────────────────────
+  // Rows are rebuilt only when data or the active tab changes (≈ once a minute).
+  // The 1 s tick only rewrites text nodes whose value actually changed.
+  var rowRefs = [];
+
+  function renderTabs() {
+    var html = "";
+    CONFIG.stops.forEach(function (s) {
+      var on = s.code === state.active;
+      var sub = state.errors[s.code] && !state.data[s.code]
+        ? '<small class="err">offline</small>'
+        : "<small>" + s.code + " · " + s.walk + " min walk</small>";
+      html += '<button class="tab' + (on ? " active" : "") + '" role="tab" aria-selected="' + on +
+              '" data-code="' + s.code + '">' + esc(s.label) + sub + "</button>";
+    });
+    els.tabs.innerHTML = html;
+  }
+
+  function sortedServices(services, now) {
+    // Sort by the bus you can actually catch, soonest first.
+    var walk = stopByCode(state.active).walk;
+    function key(s) {
+      var i = targetIndex(s.arrivals, walk, now);
+      return i >= 0 ? minutesUntil(s.arrivals[i].at, now) : Infinity;
+    }
+    return services.slice().sort(function (a, b) {
+      var am = key(a), bm = key(b);
+      if (am !== bm) return am - bm;
+      return a.no.localeCompare(b.no, undefined, { numeric: true });
+    });
+  }
+
+  function renderList() {
+    var code = state.active;
+    var entry = state.data[code];
+    var err = state.errors[code];
+    rowRefs = [];
+
+    if (!entry) {
+      els.list.innerHTML = err
+        ? '<div class="msg"><b>' + esc(err) + "</b>Retrying automatically…</div>"
+        : '<div class="msg">Loading buses…</div>';
+      return;
+    }
+    if (entry.services.length === 0) {
+      els.list.innerHTML = '<div class="msg"><b>No buses right now</b>This stop has no services in operation.</div>';
+      return;
+    }
+
+    var now = Date.now();
+    var frag = document.createDocumentFragment();
+    sortedServices(entry.services, now).forEach(function (svc) {
+      var row = document.createElement("div");
+      row.className = "row";
+      var chips = svc.arrivals.map(function (a) {
+        return '<div class="chip' + (a.live ? "" : " est") + '"><b></b><span><i class="dot ' +
+               esc(a.crowd) + '"></i>' + typeLabel(a.type) + "</span></div>";
+      }).join("");
+      row.innerHTML = '<div class="svc">' + esc(svc.no) + '</div>' +
+                      '<div class="badge"><span></span><small></small></div>' +
+                      '<div class="arr">' + chips + "</div>";
+      var badge = row.children[1];
+      rowRefs.push({
+        svc: svc, row: row, main: badge.firstChild, sub: badge.lastChild,
+        times: Array.prototype.map.call(row.querySelectorAll(".chip b"), function (b) { return b; }),
+        last: {}
+      });
+      frag.appendChild(row);
+    });
+    els.list.innerHTML = "";
+    els.list.appendChild(frag);
+  }
+
+  function setText(ref, key, node, value) {
+    if (ref.last[key] !== value) { node.textContent = value; ref.last[key] = value; }
+  }
+
+  function tickRows(now) {
+    var walk = stopByCode(state.active).walk;
+    rowRefs.forEach(function (ref) {
+      var arrivals = ref.svc.arrivals;
+      var ti = targetIndex(arrivals, walk, now);
+      var target = ti >= 0 ? arrivals[ti] : arrivals[arrivals.length - 1];
+      var status = target ? statusFor(target.at, walk, now) : null;
+      var cls = "row " + (status || "none");
+      if (ref.last.cls !== cls) { ref.row.className = cls; ref.last.cls = cls; }
+      var b = badgeText(status, target && target.at, walk, now);
+      if (ti > 0) b.sub += " (next bus)";
+      setText(ref, "main", ref.main, b.main);
+      setText(ref, "sub", ref.sub, b.sub);
+      ref.times.forEach(function (node, i) {
+        setText(ref, "t" + i, node, arrivalText(arrivals[i].at, now));
+        var c = "chip" + (arrivals[i].live ? "" : " est") +
+                (i === ti ? " target" : (ti === -1 || i < ti) ? " missed" : "");
+        if (ref.last["c" + i] !== c) { node.parentNode.className = c; ref.last["c" + i] = c; }
+      });
+    });
+  }
+
+  function fmtTime(d, withSeconds) {
+    var opts = { hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ };
+    if (withSeconds) opts.second = "2-digit";
+    return d.toLocaleTimeString("en-SG", opts);
+  }
+
+  var lastClock = "";
+  function tick() {
+    var now = Date.now();
+    var d = new Date(now);
+    var clock = fmtTime(d, false);
+    if (clock !== lastClock) {
+      els.clock.textContent = clock;
+      els.date.textContent = d.toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
+      lastClock = clock;
+    }
+    tickRows(now);
+
+    els.updated.textContent = state.lastSuccess ? "Updated " + fmtTime(new Date(state.lastSuccess), true) : "Not updated yet";
+    var secs = Math.max(0, Math.ceil((state.nextPollAt - now) / 1000));
+    els.next.textContent = state.inFlight ? "refreshing…" : (state.nextPollAt ? "next in " + secs + "s" : "");
+    var stale = state.lastSuccess && now - state.lastSuccess > CONFIG.staleMs;
+    var want = stale ? "on" : "";
+    if (els.stale.className !== want) els.stale.className = want;
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function typeLabel(t) { return t === "double" ? "DD" : t === "bendy" ? "Bendy" : t === "single" ? "SD" : ""; }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // ── Events ─────────────────────────────────────────────────────────────────
+  els.tabs.addEventListener("click", function (e) {
+    var btn = e.target.closest ? e.target.closest(".tab") : null;
+    if (!btn) return;
+    state.active = btn.getAttribute("data-code");
+    saveActive(state.active);
+    renderTabs();
+    renderList();
+    tick();
+    els.list.scrollTop = 0;
+  });
+  els.refresh.addEventListener("click", pollAll);
+
+  // Pause polling while the screen/tab is hidden; refresh right away on return.
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { clearTimeout(pollTimer); }
+    else if (Date.now() - state.lastSuccess > 20000) { pollAll(); }
+    else { schedule(Math.max(1000, state.nextPollAt - Date.now())); }
+  });
+
+  // ── Start ──────────────────────────────────────────────────────────────────
+  renderTabs();
+  tick();
+  pollAll();
+  setInterval(tick, 1000);
+
+  // Exposed for tests only.
+  window.__busBuddyLite = { statusFor: statusFor, targetIndex: targetIndex, arrivalText: arrivalText, CONFIG: CONFIG };
+})();
+</script>
+</body>
+</html>

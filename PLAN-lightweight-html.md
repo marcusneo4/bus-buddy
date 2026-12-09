@@ -2,7 +2,22 @@
 
 **Goal:** Replace the heavy React + Vite + Express setup on the Raspberry Pi with **one light HTML page**. The page pulls bus arrival times for the stops near home **once every 60 seconds** and runs well on a Pi with a touch screen.
 
-Status: **plan only, no code written yet.**
+Status: **Phase 1 built** → `frontend/public/lite/index.html` (served at `/lite/`). Pi setup: `PI-SETUP.md`.
+
+## Decisions (confirmed)
+- **Hosting:** Vercel (Option A). The Pi runs only Chromium.
+- **Hardware:** official 7" screen (800×480) on a Pi 4 *or* a Zero 2 W. The code targets the **Zero 2 W** as the worst case.
+- **Stops:** always the same 4 home stops (hardcoded in the page config). The screen sits at the house door.
+- **Psyduck backgrounds:** removed (flat dark theme).
+- **Road jam / Driving mode:** not in Lite.
+
+## Phase 1 results
+- Single file, **about 20 KB**, no framework, no build step, no external fonts or CDNs
+- Measured in headless Chromium at 800×480: **about 2.8 MB JS heap, about 6 ms of script time per 10 s** (effectively idle)
+- Polls all 4 stops every 60 s, retries once after 15 s on failure, and pauses when the screen is hidden
+- 1 s tick only rewrites text that changed. Rows are rebuilt only when data or the tab changes
+- **Change from the original logic:** the Stay/Go badge targets the **next bus you can still catch**. Example: if the first bus is in 1 min but you need 4 min to walk, it shows "Stay · leave in 9 min (next bus)" instead of "Missed". Arrivals you can't reach are dimmed, and services are sorted by the catchable bus
+- Arrival times not tracked by GPS (`Monitored=0`) are shown in grey
 
 ---
 
@@ -146,7 +161,7 @@ lite/
 
 ## 6. Build steps (phases)
 
-### Phase 1: MVP bus board (the core ask)
+### Phase 1: MVP bus board (the core ask) ✅ done
 1. Create `lite/index.html` with config (4 stops plus walk times), a header clock and stop tabs
 2. `fetchAll()` calls `/api/dashboard` for each stop with `Promise.allSettled`, every 60 s
 3. Render the service rows: number, status badge, next 3 arrivals, crowd dot, bus type
@@ -159,7 +174,7 @@ lite/
 8. Sleep mode 1 AM–7 AM plus tap-to-wake
 9. Auto-rotate between the main stops, and tap pauses rotation for 60 s
 10. Pinned services (long-press a row) saved in `localStorage`
-11. Pi setup doc: Chromium kiosk autostart, hide cursor, disable screen blanking, nightly reload
+11. ~~Pi setup doc~~ ✅ written early → `PI-SETUP.md`
 
 ### Phase 3: Optional extras
 12. Condo shuttle "next departure" line (local schedule math)
@@ -201,7 +216,7 @@ chromium-browser --kiosk --noerrdialogs --disable-infobars \
 
 ## 9. Open questions for you
 
-1. **Which Pi model and screen?** (Pi 3B+, 4, 5 or Zero 2 W; official 7" 800×480 or another size.) This decides the layout size and GPU flags.
+1. ~~Which Pi model and screen?~~ → 7" screen; Pi 4 or Zero 2 W (run `cat /proc/device-tree/model` to check). (Pi 3B+, 4, 5 or Zero 2 W; official 7" 800×480 or another size.) This decides the layout size and GPU flags.
 2. **Hosted (Option A, Vercel) or local proxy (Option B)?** The plan assumes **A**, because your Vercel setup already exists.
 3. **Keep the Psyduck backgrounds?** A small WebP is fine. Full-screen PNG plus blur is not.
 4. **Keep Road jam at all,** or drop it from the kiosk?
