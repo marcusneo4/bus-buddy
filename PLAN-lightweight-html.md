@@ -2,7 +2,7 @@
 
 **Goal:** Replace the heavy React + Vite + Express setup on the Raspberry Pi with **one light HTML page**. The page pulls bus arrival times for the stops near home **once every 60 seconds** and runs well on a Pi with a touch screen.
 
-Status: **Phase 1 built** → `frontend/public/lite/index.html` (served at `/lite/`). Pi setup: `PI-SETUP.md`.
+Status: **All phases built** → `frontend/public/lite/index.html` (served at `/lite/`). Pi setup: `PI-SETUP.md`.
 
 ## Decisions (confirmed)
 - **Hosting:** Vercel (Option A). The Pi runs only Chromium.
@@ -10,6 +10,21 @@ Status: **Phase 1 built** → `frontend/public/lite/index.html` (served at `/lit
 - **Stops:** always the same 4 home stops (hardcoded in the page config). The screen sits at the house door.
 - **Psyduck backgrounds:** removed (flat dark theme).
 - **Road jam / Driving mode:** not in Lite.
+
+## Phase 2 + 3 results
+- **Redesign** around Singapore street signage instead of a generic dark dashboard:
+  - service numbers on white "pole plates"
+  - bus-lane yellow (`#ffc72c`) for Leave now, roadside green for Stay
+  - wet-asphalt blue-grey base (`#1e2a36`) instead of near-black
+  - **Barlow** (OFL, a highway-signage typeface), self-hosted in `/lite/fonts/` (4 weights, about 90 KB, cached once)
+- Weather in the header every 10 min. It turns yellow with "Take an umbrella" when rain is likely
+- Night mode 01:00–07:00 SGT: true-black screen, dim clock, **zero API calls**. Tap to wake for 3 min
+- Auto-switches between Opp KR Ter and Varsity Pk every 10 s. The active tab's bar fills to show when it will switch (CSS animation, no JS timer). A tap or scroll holds the chosen stop for 60 s
+- Long-press a row to pin a service (saved in `localStorage`). A toast confirms it
+- Footer: condo shuttle status from the fixed timetable (6:00 am–7:30 pm, every 30 min, 20-min loop)
+- `pi-proxy.py`: zero-dependency Python server for running without Vercel
+- Repo tidy-up: root images moved to `archive/images/`, LTA sample data to `samples/lta/`, duplicate SVGs deleted, `.vercelignore` added
+- Five services fit on the 800×480 screen without scrolling
 
 ## Phase 1 results
 - Single file, **about 20 KB**, no framework, no build step, no external fonts or CDNs
@@ -169,17 +184,20 @@ lite/
 5. Footer: "updated at", a countdown to the next refresh, a manual refresh button, a stale badge
 6. Error states: "can't reach server", "no buses (stop not in service)", "LTA key invalid"
 
-### Phase 2: Kiosk polish
+### Phase 2: Kiosk polish ✅ done
 7. Weather in the header (10 min poll)
 8. Sleep mode 1 AM–7 AM plus tap-to-wake
 9. Auto-rotate between the main stops, and tap pauses rotation for 60 s
 10. Pinned services (long-press a row) saved in `localStorage`
 11. ~~Pi setup doc~~ ✅ written early → `PI-SETUP.md`
 
-### Phase 3: Optional extras
+### Phase 3: Optional extras ✅ done
 12. Condo shuttle "next departure" line (local schedule math)
 13. Option B `pi-proxy.py` for running with no internet host
 14. Clean up the repo: move the root images and sample zips into `assets/` / `samples/`, or delete them
+
+### Still open
+- Q6: should `/` stay the React app, or redirect to `/lite/`? Currently the React app stays at `/`.
 
 ### Out of scope for Lite
 - Road jam / Driving mode (heavy paginated traffic APIs). This stays in the React app, or is dropped.

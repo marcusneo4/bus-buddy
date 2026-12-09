@@ -3,181 +3,315 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#0b0d10">
-<title>Bus Buddy Lite</title>
+<meta name="theme-color" content="#1e2a36">
+<title>Bus Buddy</title>
+<link rel="preload" href="/lite/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <!--
-  Bus Buddy Lite: a single-file kiosk board for a Raspberry Pi + 7" touch screen.
-  No framework, no build step, no external requests except /api on the same origin.
-  Data: GET /api/dashboard?stopCode=&walkTimeMin= (Vercel function, LTA key stays server-side).
-  Polls every 60 s; a 1 s tick recomputes countdowns locally from the arrival timestamps.
+  Bus Buddy Lite: a single-file departure board for the front door.
+  Built for a Raspberry Pi (4 or Zero 2 W) with the official 7" screen (800×480).
+
+  Data:   GET /api/dashboard?stopCode=&walkTimeMin=   every 60 s (LTA key stays on the server)
+          GET /api/weather                            every 10 min
+  Local:  1 s tick recomputes countdowns from arrival timestamps; no network between polls.
+  Night:  01:00–07:00 SGT the board sleeps and stops polling. Tap to wake for 3 min.
+
+  Design: Singapore street signage. Service numbers sit on white plates like the tiles on
+  bus stop poles; "go" is bus-lane yellow; the base is wet-asphalt blue-grey.
+  Type is Barlow (OFL), a typeface drawn from highway signage, self-hosted under /lite/fonts.
 -->
 <style>
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap;
+    src: url("/lite/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 800; font-display: swap;
+    src: url("/lite/fonts/barlow-condensed-latin-800-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; font-display: swap;
+    src: url("/lite/fonts/barlow-semi-condensed-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; font-display: swap;
+    src: url("/lite/fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2"); }
+
   :root {
-    --bg: #0b0d10; --panel: #14171c; --row: #181c22; --line: #262b33;
-    --text: #f2f4f7; --muted: #8a93a0; --dim: #59616c;
-    --go: #f5a524; --stay: #3ecf8e; --gone: #59616c; --warn: #ff6b6b;
-    --seats: #3ecf8e; --standing: #f5c84c; --full: #ff6b6b;
+    /* Street palette */
+    --asphalt: #1e2a36;   /* page */
+    --kerb:    #253442;   /* raised surfaces: tabs strip, footer */
+    --seam:    #34485b;   /* dividers */
+    --plate:   #f3f5f2;   /* service-number plates */
+    --chalk:   #e9eef3;   /* primary text */
+    --haze:    #97a7b8;   /* secondary text */
+    --lane:    #ffc72c;   /* go now: bus-lane yellow */
+    --verge:   #84dcaa;   /* stay: roadside green */
+    --dusk:    #6c7d8e;   /* can't make it */
+    --signal:  #ff8a7a;   /* errors, full bus */
+
+    --display: "Barlow Condensed", "DejaVu Sans Condensed", "Arial Narrow", sans-serif;
+    --text: "Barlow Semi Condensed", system-ui, "DejaVu Sans", sans-serif;
+    --rotate-ms: 10000ms;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { height: 100%; background: var(--bg); color: var(--text); overflow: hidden; }
+  html, body { height: 100%; background: var(--asphalt); color: var(--chalk); overflow: hidden; }
   body {
-    font: 16px/1.25 system-ui, -apple-system, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
-    font-variant-numeric: tabular-nums;
+    font: 500 16px/1.3 var(--text);
+    font-variant-numeric: tabular-nums lining-nums;
     display: flex; flex-direction: column;
     -webkit-user-select: none; user-select: none;
     -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   }
-  body.kiosk { cursor: none; }
+  body.kiosk, body.kiosk * { cursor: none !important; }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--lane); outline-offset: 2px; }
 
-  header {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 8px 14px; border-bottom: 1px solid var(--line); flex: none;
+  /* ── Header: where you are, what time it is, whether you need an umbrella ── */
+  .top {
+    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
+    padding: 8px 18px 6px; flex: none;
   }
-  .brand { font-weight: 800; font-size: 18px; letter-spacing: .02em; }
-  .brand small { color: var(--muted); font-weight: 600; font-size: 12px; margin-left: 6px; }
-  #clock { font-size: 22px; font-weight: 700; }
-  #date { color: var(--muted); font-size: 13px; margin-right: 8px; }
-
-  nav { display: flex; gap: 6px; padding: 8px 10px; flex: none; }
-  .tab {
-    flex: 1; min-height: 52px; padding: 6px 8px; border-radius: 10px;
-    background: var(--panel); border: 1px solid var(--line);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    font-size: 15px; font-weight: 700; color: var(--muted);
+  .where { min-width: 0; }
+  #stopName {
+    font: 800 38px/1 var(--display); letter-spacing: -.005em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .tab small { font-size: 11px; font-weight: 600; color: var(--dim); }
-  .tab.active { background: var(--text); color: var(--bg); border-color: var(--text); }
-  .tab.active small { color: #444b55; }
-  .tab .err { color: var(--warn); }
+  #stopMeta { color: var(--haze); font-size: 15px; margin-top: 2px; }
+  .now { display: flex; align-items: flex-end; gap: 18px; flex: none; text-align: right; }
+  #weather { color: var(--haze); font-size: 15px; line-height: 1.15; }
+  #weather b { display: block; font: 700 26px/1 var(--display); color: var(--chalk); }
+  #weather.wet b { color: var(--lane); }
+  #clock { font: 800 44px/0.9 var(--display); letter-spacing: -.01em; }
 
-  main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 6px; -webkit-overflow-scrolling: touch; }
+  /* ── Stop tabs: text tabs on a kerb strip; the active one carries a plate-white bar
+        that fills while the board is auto-rotating ── */
+  .tabs { display: flex; background: var(--kerb); flex: none; padding: 0 8px; }
+  .tab {
+    position: relative; flex: 1; min-height: 46px; padding: 8px 6px 10px;
+    font-size: 16px; font-weight: 700; color: var(--haze);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tab[aria-selected="true"] { color: var(--chalk); }
+  .tab::after {
+    content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 4px;
+    background: var(--plate); border-radius: 2px 2px 0 0;
+    transform: scaleX(0); transform-origin: left center;
+  }
+  .tab[aria-selected="true"]::after { transform: scaleX(1); }
+  .tab.rotating::after { animation: fill var(--rotate-ms) linear forwards; }
+  @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .tab .off { color: var(--signal); font-weight: 500; }
+
+  /* ── Departures ── */
+  main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .row {
-    display: grid; grid-template-columns: 88px 168px 1fr; align-items: center; gap: 10px;
-    min-height: 60px; padding: 6px 12px; margin-bottom: 6px;
-    background: var(--row); border: 1px solid var(--line); border-left-width: 5px; border-radius: 10px;
+    display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 16px;
+    min-height: 61px; padding: 5px 18px 5px 14px;
+    border-bottom: 1px solid var(--seam); border-left: 6px solid transparent;
   }
-  .row.go { border-left-color: var(--go); }
-  .row.stay { border-left-color: var(--stay); }
-  .row.gone { border-left-color: var(--gone); }
-  .row.none { border-left-color: var(--line); opacity: .55; }
-  .svc { font-size: 34px; font-weight: 900; letter-spacing: -.01em; }
-  .badge { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
-  .badge small { display: block; font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); }
-  .go .badge { color: var(--go); }
-  .stay .badge { color: var(--stay); }
-  .gone .badge, .none .badge { color: var(--gone); }
-  .arr { display: flex; gap: 8px; justify-content: flex-end; }
-  .chip {
-    min-width: 78px; padding: 4px 8px; border-radius: 8px; background: var(--panel);
-    border: 1px solid var(--line); text-align: center;
-  }
-  .chip.target { border-color: #4a5260; background: #1f242c; }
-  .chip.missed { opacity: .4; }
-  .chip b { display: block; font-size: 22px; font-weight: 800; }
-  .chip span { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--dim); }
-  .dot.seats { background: var(--seats); } .dot.standing { background: var(--standing); } .dot.full { background: var(--full); }
-  .chip.est b { color: var(--muted); }   /* not GPS-monitored: scheduled estimate */
+  .row.go   { border-left-color: var(--lane); }
+  .row.stay { border-left-color: var(--verge); }
+  .row.gone { border-left-color: var(--dusk); }
+  .row.none { opacity: .5; }
 
-  .msg { padding: 40px 16px; text-align: center; color: var(--muted); font-size: 18px; }
-  .msg b { display: block; color: var(--text); font-size: 20px; margin-bottom: 6px; }
-
-  footer {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 6px 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); flex: none;
+  /* The plate: the one loud thing on the board. */
+  .plate {
+    position: relative; justify-self: start;
+    min-width: 84px; padding: 2px 10px 1px; border-radius: 5px;
+    background: var(--plate); color: var(--asphalt);
+    font: 800 40px/1.05 var(--display); letter-spacing: -.01em; text-align: center;
+    box-shadow: inset 0 0 0 2px #d9ded9;
   }
-  #stale { color: var(--warn); font-weight: 700; display: none; }
-  #stale.on { display: inline; }
+  .row.none .plate, .row.gone .plate { background: #c9d0cf; }
+  .plate.pinned::before {
+    content: ""; position: absolute; top: 0; right: 0;
+    border-style: solid; border-width: 0 16px 16px 0; border-color: transparent var(--lane) transparent transparent;
+    border-top-right-radius: 5px;
+  }
+
+  .say { min-width: 0; }
+  .say b { display: block; font: 700 27px/1.05 var(--display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .say span { display: block; color: var(--haze); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .go   .say b { color: var(--lane); }
+  .stay .say b { color: var(--verge); }
+  .gone .say b, .none .say b { color: var(--dusk); }
+
+  .times { display: flex; gap: 6px; }
+  .t { width: 74px; text-align: right; }
+  .t b { font: 700 32px/1 var(--display); }
+  .t b small { font: 500 15px var(--text); color: var(--haze); margin-left: 2px; }
+  .t span { display: block; font-size: 13px; color: var(--haze); white-space: nowrap; }
+  .t span.standing { color: var(--chalk); }
+  .t span.full { color: var(--signal); }
+  .t.target b { color: var(--chalk); }
+  .t.missed { opacity: .38; }
+
+  .note { padding: 48px 28px; max-width: 34em; }
+  .note b { display: block; font: 700 30px/1.1 var(--display); margin-bottom: 6px; }
+  .note span { color: var(--haze); font-size: 18px; }
+
+  /* ── Footer: condo shuttle + data freshness ── */
+  .foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    min-height: 44px; padding: 4px 8px 4px 18px; background: var(--kerb); flex: none;
+    font-size: 15px; color: var(--haze);
+  }
+  #shuttle { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #shuttle b { color: var(--chalk); font-weight: 700; }
+  .fresh { display: flex; align-items: center; gap: 4px; flex: none; }
+  #updated.stale { color: var(--signal); font-weight: 700; }
   #refresh {
-    min-height: 40px; min-width: 96px; padding: 0 14px; border-radius: 10px;
-    border: 1px solid var(--line); background: var(--panel); font-weight: 700; color: var(--text);
+    width: 44px; height: 40px; border-radius: 6px; font-size: 22px; line-height: 1; color: var(--chalk);
   }
-  #refresh:active, .tab:active { opacity: .7; }
+  #refresh:active { background: var(--seam); }
+  #refresh[aria-busy="true"] { opacity: .4; }
 
-  /* Narrow screens (phone testing): stack the arrival chips under the badge. */
-  @media (max-width: 560px) {
-    .row { grid-template-columns: 72px 1fr; }
-    .svc { font-size: 28px; }
-    .arr { grid-column: 1 / -1; justify-content: flex-start; }
-    #date { display: none; }
+  /* ── Toast (pin confirmations) ── */
+  #toast {
+    position: fixed; left: 50%; bottom: 58px; transform: translate(-50%, 12px); opacity: 0;
+    padding: 10px 18px; border-radius: 6px; background: var(--plate); color: var(--asphalt);
+    font-weight: 700; font-size: 17px; pointer-events: none;
+    transition: opacity .18s ease-out, transform .18s ease-out;
+  }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* ── Night: real black, dim clock, no polling ── */
+  #sleep {
+    position: fixed; inset: 0; background: #000; color: #5d6b78; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+  }
+  body.asleep #sleep { display: flex; }
+  #sleepClock { font: 700 120px/1 var(--display); color: #46525d; }
+  #sleep p { font-size: 18px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tab.rotating::after { animation: none; transform: scaleX(1); }
+    #toast { transition: none; }
+  }
+
+  /* Phones (for checking from bed): stack the times under the instruction. */
+  @media (max-width: 600px) {
+    #stopName { font-size: 28px; }
+    #clock { font-size: 32px; }
+    #weather span { display: none; }
+    .tab { font-size: 14px; }
+    .row { grid-template-columns: 76px minmax(0, 1fr); gap: 4px 12px; }
+    .plate { font-size: 32px; min-width: 70px; }
+    .times { grid-column: 2; }
+    .t { width: auto; min-width: 64px; text-align: left; }
   }
 </style>
 </head>
 <body>
-<header>
-  <div class="brand">🚌 Bus Buddy <small>Lite</small></div>
-  <div><span id="date"></span><span id="clock">--:--</span></div>
+<header class="top">
+  <div class="where">
+    <h1 id="stopName">Bus Buddy</h1>
+    <p id="stopMeta">Loading bus times</p>
+  </div>
+  <div class="now">
+    <p id="weather" aria-live="polite"></p>
+    <p id="clock">--:--</p>
+  </div>
 </header>
 
-<nav id="tabs" role="tablist" aria-label="Bus stops"></nav>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Bus stops"></nav>
 
-<main id="list" aria-live="polite"><div class="msg">Loading buses…</div></main>
+<main id="list" aria-live="polite"></main>
 
-<footer>
-  <span><span id="updated">Not updated yet</span> · <span id="next"></span> <span id="stale">⚠ data stale</span></span>
-  <button id="refresh" type="button">↻ Refresh</button>
+<footer class="foot">
+  <p id="shuttle"></p>
+  <div class="fresh">
+    <span id="updated"></span>
+    <button id="refresh" type="button" aria-label="Refresh bus times">↻</button>
+  </div>
 </footer>
+
+<div id="toast" role="status"></div>
+
+<div id="sleep" role="button" tabindex="0" aria-label="Show bus times">
+  <div id="sleepClock">--:--</div>
+  <p>Buses resume at 7 am. Tap to check now.</p>
+</div>
 
 <script>
 (function () {
   "use strict";
 
-  // ── Config (edit here) ─────────────────────────────────────────────────────
+  // ── Settings ───────────────────────────────────────────────────────────────
   var CONFIG = {
     apiBase: "/api",
-    pollMs: 60000,          // bus arrivals: once a minute
-    retryMs: 15000,         // one quick retry after a failed poll
-    staleMs: 3 * 60000,     // show "data stale" after 3 min without success
+    pollMs: 60000,             // bus times: once a minute
+    retryMs: 15000,            // one quick retry after a failed poll
+    weatherMs: 10 * 60000,     // weather: every 10 min
+    staleMs: 3 * 60000,        // warn after 3 min without fresh data
     timeoutMs: 10000,
-    goWindowMin: 5,         // leaveAt within 0–5 min => GO NOW
+    goWindowMin: 5,            // leave within 5 min => "Leave now"
+    rotateMs: 10000,           // auto-switch between the two main stops
+    rotatePauseMs: 60000,      // after a tap, hold the chosen stop this long
+    rotateStops: ["16131", "17019"],
+    sleepFromHour: 1,          // 1 am …
+    sleepToHour: 7,            // … to 7 am (Singapore time)
+    wakeMs: 3 * 60000,         // tap-to-wake lasts 3 min
+    longPressMs: 600,          // hold a row this long to pin/unpin it
     stops: [
-      { code: "16131", label: "Opp Kent Ridge Ter", walk: 4 },
-      { code: "16009", label: "Kent Ridge Ter",     walk: 8 },
-      { code: "17019", label: "Varsity Pk",         walk: 8 },
-      { code: "17011", label: "Opp Varsity Pk",     walk: 8 }
-    ]
+      { code: "16131", label: "Opp Kent Ridge Ter", short: "Opp KR Ter",  walk: 4 },
+      { code: "16009", label: "Kent Ridge Ter",     short: "KR Terminal", walk: 8 },
+      { code: "17019", label: "Varsity Pk",         short: "Varsity Pk",  walk: 8 },
+      { code: "17011", label: "Opp Varsity Pk",     short: "Opp Varsity", walk: 8 }
+    ],
+    shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20 }
   };
-  var TZ = "Asia/Singapore";
-  var STORAGE_KEY = "busBuddyLite_v1";
+  var SGT_OFFSET_MS = 8 * 3600000;   // Singapore has no daylight saving
+  var STORE = "busBuddyLite_v2";
 
   // ── State ──────────────────────────────────────────────────────────────────
+  var saved = loadSaved();
   var state = {
-    active: loadActive(),
-    data: {},          // code -> { services, fetchedAt }
-    errors: {},        // code -> message
-    lastSuccess: 0,
-    nextPollAt: 0,
-    inFlight: false
+    active: saved.active,
+    pinned: saved.pinned,
+    data: {}, errors: {},
+    lastSuccess: 0, nextPollAt: 0, inFlight: false, retried: false,
+    weather: null, weatherAt: 0,
+    asleep: false, wakeUntil: 0,
+    rotatePausedUntil: 0, rotateAt: 0
   };
-  var pollTimer = null;
+  var pollTimer = null, weatherTimer = null;
 
-  var $ = function (id) { return document.getElementById(id); };
-  var els = { tabs: $("tabs"), list: $("list"), clock: $("clock"), date: $("date"),
-              updated: $("updated"), next: $("next"), stale: $("stale"), refresh: $("refresh") };
+  function $(id) { return document.getElementById(id); }
+  var els = {
+    tabs: $("tabs"), list: $("list"), stopName: $("stopName"), stopMeta: $("stopMeta"),
+    clock: $("clock"), weather: $("weather"), shuttle: $("shuttle"), updated: $("updated"),
+    refresh: $("refresh"), toast: $("toast"), sleep: $("sleep"), sleepClock: $("sleepClock")
+  };
+  if (/[?&]kiosk=1\b/.test(location.search)) document.body.classList.add("kiosk");
+  document.documentElement.style.setProperty("--rotate-ms", CONFIG.rotateMs + "ms");
 
-  if (/[?&]kiosk=1\b/.test(location.search)) document.body.className = "kiosk";
-
-  function loadActive() {
+  function loadSaved() {
+    var out = { active: CONFIG.stops[0].code, pinned: [] };
     try {
-      var c = localStorage.getItem(STORAGE_KEY);
-      for (var i = 0; i < CONFIG.stops.length; i++) if (CONFIG.stops[i].code === c) return c;
-    } catch (e) { /* private mode */ }
-    return CONFIG.stops[0].code;
+      var raw = JSON.parse(localStorage.getItem(STORE) || "{}");
+      if (raw && stopIndex(raw.active) !== -1) out.active = raw.active;
+      if (raw && Array.isArray(raw.pinned)) out.pinned = raw.pinned.filter(function (x) { return typeof x === "string"; });
+    } catch (e) { /* private mode or bad JSON */ }
+    return out;
   }
-  function saveActive(code) { try { localStorage.setItem(STORAGE_KEY, code); } catch (e) {} }
-  function stopByCode(code) {
-    for (var i = 0; i < CONFIG.stops.length; i++) if (CONFIG.stops[i].code === code) return CONFIG.stops[i];
-    return CONFIG.stops[0];
+  function persist() {
+    try { localStorage.setItem(STORE, JSON.stringify({ active: state.active, pinned: state.pinned })); } catch (e) {}
   }
+  function stopIndex(code) {
+    for (var i = 0; i < CONFIG.stops.length; i++) if (CONFIG.stops[i].code === code) return i;
+    return -1;
+  }
+  function stopByCode(code) { return CONFIG.stops[Math.max(0, stopIndex(code))]; }
 
-  // ── Pure logic (same rules as backend normalizeBusArrival.computeStatus) ───
-  function minutesUntil(iso, now) {
-    var ms = Date.parse(iso);
-    return isFinite(ms) ? (ms - now) / 60000 : null;
+  // ── Time helpers (Singapore wall clock) ────────────────────────────────────
+  function sgt(now) {
+    var d = new Date(now + SGT_OFFSET_MS);
+    return { h: d.getUTCHours(), m: d.getUTCMinutes(), s: d.getUTCSeconds(),
+             day: d.getUTCDay(), date: d.getUTCDate(), month: d.getUTCMonth() };
   }
-  // Returns "go" | "stay" | "gone" | null based on leaveAt = arrival − walk.
+  function hhmm(h, m) {
+    var ap = h < 12 ? "am" : "pm", h12 = h % 12 || 12;
+    return h12 + ":" + (m < 10 ? "0" : "") + m + " " + ap;
+  }
+  function clockText(now) { var t = sgt(now); return hhmm(t.h, t.m).replace(/ (am|pm)$/, ""); }
+  function isSleepHour(now) { var h = sgt(now).h; return h >= CONFIG.sleepFromHour && h < CONFIG.sleepToHour; }
+
+  // ── Bus logic (same rules as backend computeStatus, but aimed at the next catchable bus) ──
+  function minutesUntil(iso, now) { var ms = Date.parse(iso); return isFinite(ms) ? (ms - now) / 60000 : null; }
   function statusFor(iso, walkMin, now) {
     var m = minutesUntil(iso, now);
     if (m === null) return null;
@@ -186,272 +320,360 @@
     if (untilLeave <= CONFIG.goWindowMin) return "go";
     return "stay";
   }
-  function arrivalText(iso, now) {
-    var m = minutesUntil(iso, now);
-    if (m === null) return "–";
-    var r = Math.floor(m);
-    return r <= 0 ? "Arr" : r + " min";
-  }
-  // Index of the first arrival the user can still walk to in time (-1 if none).
   function targetIndex(arrivals, walkMin, now) {
-    for (var i = 0; i < arrivals.length; i++) {
-      if (statusFor(arrivals[i].at, walkMin, now) !== "gone") return i;
-    }
+    for (var i = 0; i < arrivals.length; i++) if (statusFor(arrivals[i].at, walkMin, now) !== "gone") return i;
     return -1;
   }
-  function badgeText(status, iso, walkMin, now) {
-    if (status === "go") {
-      var leave = Math.max(0, Math.floor(minutesUntil(iso, now) - walkMin));
-      return { main: "🏃 Go now", sub: leave <= 0 ? "leave this minute" : "leave in " + leave + " min" };
+  function wholeMinutes(iso, now) { var m = minutesUntil(iso, now); return m === null ? null : Math.floor(m); }
+  function instruction(status, iso, walkMin, now, skipped) {
+    if (!status) return { say: "Not running", sub: "No buses from this stop right now" };
+    var bus = wholeMinutes(iso, now);
+    var busTxt = bus <= 0 ? "arriving bus" : bus + " min bus";
+    var leave = Math.floor(minutesUntil(iso, now) - walkMin);
+    var skip = skipped === null ? "" : ", skip the " + (skipped <= 0 ? "arriving" : skipped + " min") + " one";
+    if (status === "go")   return { say: leave <= 0 ? "Leave now" : "Leave in " + leave + " min", sub: "for the " + busTxt + skip };
+    if (status === "stay") return { say: "Leave in " + leave + " min", sub: "for the " + busTxt + skip };
+    return { say: "Too close to catch", sub: "No later bus shown yet" };
+  }
+  function crowdWord(c) { return c === "seats" ? "seats" : c === "standing" ? "standing" : c === "full" ? "full" : ""; }
+  function typeWord(t) { return t === "double" ? "double" : t === "bendy" ? "bendy" : ""; }
+
+  // ── Condo shuttle (fixed timetable from the old Shuttle mode) ──────────────
+  // Leaves Varsity Park every 30 min from 6:00 am; last run 7:30 pm; loop takes 20 min.
+  function shuttleText(now) {
+    var t = sgt(now), S = CONFIG.shuttle;
+    var mins = t.h * 60 + t.m + t.s / 60;
+    if (mins < S.firstDep) return "Condo shuttle starts at <b>" + hhmm(6, 0) + "</b>";
+    var sinceFirst = mins - S.firstDep;
+    var lastDepMin = S.firstDep + Math.floor(sinceFirst / S.everyMin) * S.everyMin;
+    var nextDepMin = lastDepMin + S.everyMin;
+    if (lastDepMin > S.lastDep || (nextDepMin > S.lastDep && mins - lastDepMin >= S.loopMin)) {
+      return "Condo shuttle is done for today. First run <b>" + hhmm(6, 0) + "</b>";
     }
-    if (status === "stay") {
-      var l2 = Math.floor(minutesUntil(iso, now) - walkMin);
-      return { main: "⏳ Stay", sub: "leave in " + l2 + " min" };
-    }
-    if (status === "gone") return { main: "💨 Missed", sub: "too late to walk" };
-    return { main: "No bus", sub: "not in service" };
+    var waitMin = Math.ceil(nextDepMin - mins);
+    if (mins - lastDepMin < 1) return "Condo shuttle is <b>leaving Varsity Park now</b>";
+    if (nextDepMin > S.lastDep) return "Last condo shuttle is out, back by <b>" + hhmm(Math.floor((lastDepMin + S.loopMin) / 60), (lastDepMin + S.loopMin) % 60) + "</b>";
+    return "Condo shuttle leaves in <b>" + waitMin + " min</b>, at " + hhmm(Math.floor(nextDepMin / 60), nextDepMin % 60);
   }
 
   // ── Networking ─────────────────────────────────────────────────────────────
   function getJson(url) {
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
-    var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, CONFIG.timeoutMs);
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, CONFIG.timeoutMs);
     return fetch(url, { signal: ctrl ? ctrl.signal : undefined, cache: "no-store" })
       .then(function (res) {
         if (!res.ok) {
-          var msg = res.status === 400 ? "Bad stop code"
-                  : res.status === 502 || res.status === 503 ? "LTA data unavailable"
-                  : res.status === 404 ? "API not found"
-                  : "Server error (" + res.status + ")";
-          throw new Error(msg);
+          var e = new Error(res.status === 502 || res.status === 503 ? "lta" : res.status === 400 ? "stop" : "server");
+          throw e;
         }
         return res.json();
-      }, function (err) {
-        throw new Error(err && err.name === "AbortError" ? "Request timed out" : "Can't reach server");
-      })
-      .finally(function () { clearTimeout(t); });
+      }, function (err) { throw new Error(err && err.name === "AbortError" ? "timeout" : "offline"); })
+      .finally(function () { clearTimeout(timer); });
   }
+  var ERR = {
+    offline: { say: "Can't reach the internet", sub: "Check the Pi's Wi-Fi. The board retries by itself." },
+    timeout: { say: "The server took too long", sub: "Trying again shortly." },
+    lta:     { say: "LTA isn't sending bus times", sub: "Their service is down or the API key needs checking in Vercel." },
+    stop:    { say: "This stop code isn't valid", sub: "Check the stop list in the page settings." },
+    server:  { say: "The bus server hit an error", sub: "Trying again shortly." }
+  };
 
   function fetchStop(stop) {
-    var url = CONFIG.apiBase + "/dashboard?stopCode=" + encodeURIComponent(stop.code) +
-              "&walkTimeMin=" + stop.walk;
-    return getJson(url).then(function (json) {
-      var services = (json && Array.isArray(json.services)) ? json.services : [];
-      return services.map(function (s) {
-        var arr = Array.isArray(s.arrivals) ? s.arrivals : [];
-        return {
-          no: String(s.serviceNo || "?"),
-          arrivals: arr.filter(function (a) { return a && typeof a.estimatedArrival === "string"; })
-                       .slice(0, 3)
-                       .map(function (a) {
-                         return { at: a.estimatedArrival, crowd: a.crowdLevel || "unknown",
-                                  type: a.busType || "unknown", live: !!a.isMonitored };
-                       })
-        };
+    return getJson(CONFIG.apiBase + "/dashboard?stopCode=" + encodeURIComponent(stop.code) + "&walkTimeMin=" + stop.walk)
+      .then(function (json) {
+        var services = json && Array.isArray(json.services) ? json.services : [];
+        return services.map(function (s) {
+          var arr = Array.isArray(s.arrivals) ? s.arrivals : [];
+          return {
+            no: String(s.serviceNo || "?"),
+            arrivals: arr.filter(function (a) { return a && typeof a.estimatedArrival === "string"; }).slice(0, 3)
+              .map(function (a) { return { at: a.estimatedArrival, crowd: a.crowdLevel || "unknown", type: a.busType || "unknown", live: !!a.isMonitored }; })
+          };
+        });
       });
-    });
   }
 
   function pollAll() {
-    if (state.inFlight) return;
+    if (state.inFlight || state.asleep) return;
     state.inFlight = true;
-    els.refresh.disabled = true;
-    els.refresh.textContent = "…";
+    els.refresh.setAttribute("aria-busy", "true");
     clearTimeout(pollTimer);
-
     Promise.all(CONFIG.stops.map(function (stop) {
       return fetchStop(stop).then(function (services) {
-        state.data[stop.code] = { services: services, fetchedAt: Date.now() };
+        state.data[stop.code] = { services: services };
         delete state.errors[stop.code];
         return true;
-      }, function (err) {
-        state.errors[stop.code] = err.message;
-        return false;
-      });
+      }, function (err) { state.errors[stop.code] = err.message; return false; });
     })).then(function (results) {
-      var anyOk = results.indexOf(true) !== -1;
-      if (anyOk) state.lastSuccess = Date.now();
-      var delay = anyOk ? CONFIG.pollMs : CONFIG.retryMs;
-      // After a failed retry, fall back to the normal cycle.
-      if (!anyOk && state.retried) delay = CONFIG.pollMs;
-      state.retried = !anyOk && !state.retried;
-      schedule(delay);
+      var ok = results.indexOf(true) !== -1;
+      if (ok) state.lastSuccess = Date.now();
+      var delay = ok || state.retried ? CONFIG.pollMs : CONFIG.retryMs;
+      state.retried = !ok && !state.retried;
       state.inFlight = false;
-      els.refresh.disabled = false;
-      els.refresh.textContent = "↻ Refresh";
-      renderTabs();
-      renderList();
-      tick();
+      els.refresh.removeAttribute("aria-busy");
+      if (!state.asleep) schedule(delay);
+      renderTabs(); renderList(); tick();
     });
   }
-
   function schedule(delay) {
     clearTimeout(pollTimer);
     state.nextPollAt = Date.now() + delay;
     pollTimer = setTimeout(pollAll, delay);
   }
 
+  function pollWeather() {
+    clearTimeout(weatherTimer);
+    if (state.asleep) return;
+    getJson(CONFIG.apiBase + "/weather").then(function (w) {
+      state.weather = {
+        temp: Math.round(Number(w.temperatureC) || 0),
+        rain: Math.max(0, Math.min(100, Math.round(Number(w.rainProbabilityPct) || 0))),
+        wet: w.ambiance === "rain"
+      };
+      state.weatherAt = Date.now();
+      renderWeather();
+    }, function () { /* keep the last reading; header simply goes quiet if never loaded */ })
+      .then(function () { weatherTimer = setTimeout(pollWeather, CONFIG.weatherMs); });
+  }
+
   // ── Rendering ──────────────────────────────────────────────────────────────
-  // Rows are rebuilt only when data or the active tab changes (≈ once a minute).
-  // The 1 s tick only rewrites text nodes whose value actually changed.
   var rowRefs = [];
 
   function renderTabs() {
     var html = "";
     CONFIG.stops.forEach(function (s) {
       var on = s.code === state.active;
-      var sub = state.errors[s.code] && !state.data[s.code]
-        ? '<small class="err">offline</small>'
-        : "<small>" + s.code + " · " + s.walk + " min walk</small>";
-      html += '<button class="tab' + (on ? " active" : "") + '" role="tab" aria-selected="' + on +
-              '" data-code="' + s.code + '">' + esc(s.label) + sub + "</button>";
+      var off = state.errors[s.code] && !state.data[s.code] ? ' <span class="off">offline</span>' : "";
+      html += '<button class="tab" role="tab" aria-selected="' + on + '" data-code="' + s.code + '" title="' +
+              esc(s.label) + '">' + esc(s.short) + off + "</button>";
     });
     els.tabs.innerHTML = html;
+    restartRotateBar();
   }
 
+  function renderHeader() {
+    var s = stopByCode(state.active);
+    els.stopName.textContent = s.label;
+    els.stopMeta.textContent = s.walk + " min walk from the door, stop " + s.code;
+  }
+
+  function renderWeather() {
+    var w = state.weather;
+    if (!w) { els.weather.innerHTML = ""; return; }
+    var umbrella = w.wet || w.rain >= 50;
+    els.weather.className = umbrella ? "wet" : "";
+    els.weather.innerHTML = "<b>" + w.temp + "°</b><span>" +
+      (umbrella ? "Take an umbrella, " + w.rain + "% rain" : w.rain + "% chance of rain") + "</span>";
+  }
+
+  function sortKey(svc, walk, now) {
+    var i = targetIndex(svc.arrivals, walk, now);
+    return i >= 0 ? minutesUntil(svc.arrivals[i].at, now) : Infinity;
+  }
   function sortedServices(services, now) {
-    // Sort by the bus you can actually catch, soonest first.
     var walk = stopByCode(state.active).walk;
-    function key(s) {
-      var i = targetIndex(s.arrivals, walk, now);
-      return i >= 0 ? minutesUntil(s.arrivals[i].at, now) : Infinity;
-    }
     return services.slice().sort(function (a, b) {
-      var am = key(a), bm = key(b);
-      if (am !== bm) return am - bm;
+      var ap = state.pinned.indexOf(a.no) !== -1, bp = state.pinned.indexOf(b.no) !== -1;
+      if (ap !== bp) return ap ? -1 : 1;
+      var ak = sortKey(a, walk, now), bk = sortKey(b, walk, now);
+      if (ak !== bk) return ak - bk;
       return a.no.localeCompare(b.no, undefined, { numeric: true });
     });
   }
 
   function renderList() {
-    var code = state.active;
-    var entry = state.data[code];
-    var err = state.errors[code];
+    renderHeader();
+    var code = state.active, entry = state.data[code], err = state.errors[code];
     rowRefs = [];
-
     if (!entry) {
-      els.list.innerHTML = err
-        ? '<div class="msg"><b>' + esc(err) + "</b>Retrying automatically…</div>"
-        : '<div class="msg">Loading buses…</div>';
+      var e = err ? ERR[err] || ERR.server : { say: "Getting bus times", sub: "This takes a second or two." };
+      els.list.innerHTML = '<div class="note"><b>' + e.say + "</b><span>" + e.sub + "</span></div>";
       return;
     }
-    if (entry.services.length === 0) {
-      els.list.innerHTML = '<div class="msg"><b>No buses right now</b>This stop has no services in operation.</div>';
+    if (!entry.services.length) {
+      els.list.innerHTML = '<div class="note"><b>No buses running here now</b><span>LTA lists no services for this stop at the moment. Try another stop above.</span></div>';
       return;
     }
-
-    var now = Date.now();
-    var frag = document.createDocumentFragment();
+    var now = Date.now(), frag = document.createDocumentFragment();
     sortedServices(entry.services, now).forEach(function (svc) {
       var row = document.createElement("div");
       row.className = "row";
-      var chips = svc.arrivals.map(function (a) {
-        return '<div class="chip' + (a.live ? "" : " est") + '"><b></b><span><i class="dot ' +
-               esc(a.crowd) + '"></i>' + typeLabel(a.type) + "</span></div>";
+      row.setAttribute("data-svc", svc.no);
+      var times = svc.arrivals.map(function (a) {
+        var extra = [crowdWord(a.crowd), typeWord(a.type)].filter(Boolean).join(", ");
+        return '<div class="t"><b></b><span class="' + esc(a.crowd) + '">' + esc(extra) + "</span></div>";
       }).join("");
-      row.innerHTML = '<div class="svc">' + esc(svc.no) + '</div>' +
-                      '<div class="badge"><span></span><small></small></div>' +
-                      '<div class="arr">' + chips + "</div>";
-      var badge = row.children[1];
-      rowRefs.push({
-        svc: svc, row: row, main: badge.firstChild, sub: badge.lastChild,
-        times: Array.prototype.map.call(row.querySelectorAll(".chip b"), function (b) { return b; }),
-        last: {}
-      });
+      row.innerHTML =
+        '<div class="plate' + (state.pinned.indexOf(svc.no) !== -1 ? " pinned" : "") + '">' + esc(svc.no) + "</div>" +
+        '<div class="say"><b></b><span></span></div>' +
+        '<div class="times">' + times + "</div>";
+      var say = row.children[1];
+      rowRefs.push({ svc: svc, row: row, say: say.firstChild, sub: say.lastChild,
+                     times: Array.prototype.slice.call(row.querySelectorAll(".t")), last: {} });
       frag.appendChild(row);
     });
     els.list.innerHTML = "";
     els.list.appendChild(frag);
   }
 
-  function setText(ref, key, node, value) {
-    if (ref.last[key] !== value) { node.textContent = value; ref.last[key] = value; }
+  function put(ref, key, node, value, asHtml) {
+    if (ref.last[key] === value) return;
+    if (asHtml) node.innerHTML = value; else node.textContent = value;
+    ref.last[key] = value;
   }
 
   function tickRows(now) {
     var walk = stopByCode(state.active).walk;
     rowRefs.forEach(function (ref) {
-      var arrivals = ref.svc.arrivals;
-      var ti = targetIndex(arrivals, walk, now);
-      var target = ti >= 0 ? arrivals[ti] : arrivals[arrivals.length - 1];
+      var arr = ref.svc.arrivals, ti = targetIndex(arr, walk, now);
+      var target = ti >= 0 ? arr[ti] : arr[arr.length - 1];
       var status = target ? statusFor(target.at, walk, now) : null;
       var cls = "row " + (status || "none");
       if (ref.last.cls !== cls) { ref.row.className = cls; ref.last.cls = cls; }
-      var b = badgeText(status, target && target.at, walk, now);
-      if (ti > 0) b.sub += " (next bus)";
-      setText(ref, "main", ref.main, b.main);
-      setText(ref, "sub", ref.sub, b.sub);
-      ref.times.forEach(function (node, i) {
-        setText(ref, "t" + i, node, arrivalText(arrivals[i].at, now));
-        var c = "chip" + (arrivals[i].live ? "" : " est") +
-                (i === ti ? " target" : (ti === -1 || i < ti) ? " missed" : "");
-        if (ref.last["c" + i] !== c) { node.parentNode.className = c; ref.last["c" + i] = c; }
+      var msg = instruction(status, target && target.at, walk, now, ti > 0 ? wholeMinutes(arr[ti - 1].at, now) : null);
+      put(ref, "say", ref.say, msg.say);
+      put(ref, "sub", ref.sub, msg.sub);
+      ref.times.forEach(function (cell, i) {
+        var m = wholeMinutes(arr[i].at, now);
+        put(ref, "t" + i, cell.firstChild, m === null ? "–" : m <= 0 ? "Arr" : m + "<small>min</small>", true);
+        var c = "t" + (i === ti ? " target" : (ti === -1 || i < ti) ? " missed" : "");
+        if (ref.last["c" + i] !== c) { cell.className = c; ref.last["c" + i] = c; }
       });
     });
   }
 
-  function fmtTime(d, withSeconds) {
-    var opts = { hour: "numeric", minute: "2-digit", hour12: true, timeZone: TZ };
-    if (withSeconds) opts.second = "2-digit";
-    return d.toLocaleTimeString("en-SG", opts);
-  }
-
-  var lastClock = "";
+  var lastClock = "", lastShuttleMin = -1;
   function tick() {
     var now = Date.now();
-    var d = new Date(now);
-    var clock = fmtTime(d, false);
-    if (clock !== lastClock) {
-      els.clock.textContent = clock;
-      els.date.textContent = d.toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short", timeZone: TZ });
-      lastClock = clock;
-    }
+    checkSleep(now);
+    var c = clockText(now);
+    if (c !== lastClock) { els.clock.textContent = c; els.sleepClock.textContent = c; lastClock = c; }
+    if (state.asleep) return;
+
+    rotateIfDue(now);
     tickRows(now);
 
-    els.updated.textContent = state.lastSuccess ? "Updated " + fmtTime(new Date(state.lastSuccess), true) : "Not updated yet";
-    var secs = Math.max(0, Math.ceil((state.nextPollAt - now) / 1000));
-    els.next.textContent = state.inFlight ? "refreshing…" : (state.nextPollAt ? "next in " + secs + "s" : "");
+    var minuteKey = Math.floor(now / 60000);
+    if (minuteKey !== lastShuttleMin) { els.shuttle.innerHTML = shuttleText(now); lastShuttleMin = minuteKey; }
+
     var stale = state.lastSuccess && now - state.lastSuccess > CONFIG.staleMs;
-    var want = stale ? "on" : "";
-    if (els.stale.className !== want) els.stale.className = want;
+    var t = state.lastSuccess ? sgt(state.lastSuccess) : null;
+    els.updated.textContent = !t ? "" : stale
+      ? "Times may be out of date, last checked " + hhmm(t.h, t.m)
+      : "Checked " + hhmm(t.h, t.m);
+    els.updated.className = stale ? "stale" : "";
+  }
+
+  // ── Auto-rotate between the two main stops ─────────────────────────────────
+  function rotating(now) {
+    return now >= state.rotatePausedUntil && CONFIG.rotateStops.indexOf(state.active) !== -1;
+  }
+  function restartRotateBar() {
+    var tab = els.tabs.querySelector('[aria-selected="true"]');
+    if (!tab) return;
+    tab.classList.remove("rotating");
+    if (rotating(Date.now())) { void tab.offsetWidth; tab.classList.add("rotating"); }
+  }
+  function rotateIfDue(now) {
+    if (now < state.rotatePausedUntil) return;
+    if (CONFIG.rotateStops.indexOf(state.active) === -1) {   // pause ended on a side stop: return home
+      selectStop(CONFIG.rotateStops[0], false);
+      return;
+    }
+    if (!state.rotateAt) { state.rotateAt = now + CONFIG.rotateMs; return; }
+    if (now >= state.rotateAt) {
+      var i = CONFIG.rotateStops.indexOf(state.active);
+      selectStop(CONFIG.rotateStops[(i + 1) % CONFIG.rotateStops.length], false);
+    }
+  }
+  function selectStop(code, byUser) {
+    var now = Date.now();
+    if (byUser) state.rotatePausedUntil = now + CONFIG.rotatePauseMs;
+    state.rotateAt = now + CONFIG.rotateMs;
+    if (code !== state.active) {
+      state.active = code;
+      persist();
+      els.list.scrollTop = 0;
+    }
+    renderTabs(); renderList(); tickRows(now);
+  }
+
+  // ── Night mode ─────────────────────────────────────────────────────────────
+  function checkSleep(now) {
+    var should = isSleepHour(now) && now > state.wakeUntil;
+    if (should === state.asleep) return;
+    state.asleep = should;
+    document.body.classList.toggle("asleep", should);
+    if (should) { clearTimeout(pollTimer); clearTimeout(weatherTimer); }
+    else { pollAll(); pollWeather(); }
+  }
+  function wake() {
+    state.wakeUntil = Date.now() + CONFIG.wakeMs;
+    tick();
+  }
+
+  // ── Pin a service: hold its row ────────────────────────────────────────────
+  var press = null;
+  els.list.addEventListener("pointerdown", function (e) {
+    var row = e.target.closest ? e.target.closest(".row") : null;
+    if (!row) return;
+    var x = e.clientX, y = e.clientY;
+    press = { x: x, y: y, timer: setTimeout(function () { togglePin(row.getAttribute("data-svc")); press = null; }, CONFIG.longPressMs) };
+  });
+  function cancelPress(e) {
+    if (!press) return;
+    if (e && e.type === "pointermove" && Math.abs(e.clientX - press.x) < 10 && Math.abs(e.clientY - press.y) < 10) return;
+    clearTimeout(press.timer); press = null;
+  }
+  ["pointerup", "pointercancel", "pointerleave", "pointermove"].forEach(function (t) { els.list.addEventListener(t, cancelPress); });
+  els.list.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  els.list.addEventListener("scroll", function () { state.rotatePausedUntil = Math.max(state.rotatePausedUntil, Date.now() + CONFIG.rotatePauseMs); }, { passive: true });
+
+  function togglePin(no) {
+    var i = state.pinned.indexOf(no);
+    if (i === -1) state.pinned.push(no); else state.pinned.splice(i, 1);
+    persist();
+    toast(i === -1 ? "Pinned " + no + " to the top" : "Unpinned " + no);
+    renderList(); tickRows(Date.now());
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.classList.remove("on"); }, 2200);
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-  function typeLabel(t) { return t === "double" ? "DD" : t === "bendy" ? "Bendy" : t === "single" ? "SD" : ""; }
   function esc(s) {
-    return String(s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
+    return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
   }
 
   // ── Events ─────────────────────────────────────────────────────────────────
   els.tabs.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest(".tab") : null;
-    if (!btn) return;
-    state.active = btn.getAttribute("data-code");
-    saveActive(state.active);
-    renderTabs();
-    renderList();
-    tick();
-    els.list.scrollTop = 0;
+    if (btn) selectStop(btn.getAttribute("data-code"), true);
   });
-  els.refresh.addEventListener("click", pollAll);
-
-  // Pause polling while the screen/tab is hidden; refresh right away on return.
+  els.refresh.addEventListener("click", function () { pollAll(); if (Date.now() - state.weatherAt > 60000) pollWeather(); });
+  els.sleep.addEventListener("click", wake);
+  els.sleep.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wake(); } });
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { clearTimeout(pollTimer); }
-    else if (Date.now() - state.lastSuccess > 20000) { pollAll(); }
-    else { schedule(Math.max(1000, state.nextPollAt - Date.now())); }
+    if (document.hidden) { clearTimeout(pollTimer); return; }
+    if (Date.now() - state.lastSuccess > 20000) pollAll();
+    else schedule(Math.max(1000, state.nextPollAt - Date.now()));
   });
 
   // ── Start ──────────────────────────────────────────────────────────────────
-  renderTabs();
+  renderTabs(); renderList();
+  state.asleep = isSleepHour(Date.now());
+  document.body.classList.toggle("asleep", state.asleep);
+  if (!state.asleep) { pollAll(); pollWeather(); }
   tick();
-  pollAll();
   setInterval(tick, 1000);
 
-  // Exposed for tests only.
-  window.__busBuddyLite = { statusFor: statusFor, targetIndex: targetIndex, arrivalText: arrivalText, CONFIG: CONFIG };
+  // For tests only.
+  window.__busBuddyLite = { statusFor: statusFor, targetIndex: targetIndex, shuttleText: shuttleText,
+                            isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state };
 })();
 </script>
 </body>

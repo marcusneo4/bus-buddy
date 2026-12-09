@@ -2,6 +2,15 @@
 
 A high-visibility, "calm technology" dashboard for Singaporean commuters. Translates raw LTA bus arrival data into actionable instructions: **Stay ☕**, **Leave 🏃**, or **Gone 💨**.
 
+## Bus Buddy Lite (door screen) ⭐
+
+A single-file version built for a Raspberry Pi with the 7" touch screen lives at **`/lite/`**
+(`frontend/public/lite/index.html`). It has no framework or build step, polls once a minute, and sleeps overnight.
+
+- Pi setup: [`PI-SETUP.md`](PI-SETUP.md)
+- Design + plan: [`PLAN-lightweight-html.md`](PLAN-lightweight-html.md)
+- Run without Vercel: `python3 pi-proxy.py` → http://localhost:8080/lite/
+
 ## Project Structure
 
 ```

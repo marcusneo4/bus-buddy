@@ -1,6 +1,6 @@
 # Raspberry Pi kiosk setup: Bus Buddy Lite
 
-The Pi runs **only a browser**. All API calls go through Vercel, and your LTA key never touches the Pi.
+The Pi runs **only a browser**. All API calls go through Vercel, and your LTA key never touches the Pi. (Option 3 below runs everything on the Pi instead.)
 
 Page URL: `https://<your-app>.vercel.app/lite/?kiosk=1`  
 (`?kiosk=1` hides the mouse cursor. Leave it off while you test with a mouse.)
@@ -89,7 +89,53 @@ sudo dphys-swapfile setup && sudo dphys-swapfile swapon
 
 ---
 
-## Nightly restart (both options, recommended)
+## Option 3: run without Vercel (local proxy on the Pi)
+
+Use this if Vercel is down or you'd rather keep everything at home. The Pi then calls LTA itself.
+`pi-proxy.py` uses only the Python standard library, so there's nothing to install.
+
+```bash
+git clone https://github.com/marcusneo4/bus-buddy.git ~/bus-buddy
+echo "LTA_API_KEY=your_real_key" > ~/bus-buddy/backend/.env
+python3 ~/bus-buddy/pi-proxy.py          # test: open http://localhost:8080/lite/
+```
+
+If the repo is private, `git clone` will ask you to sign in. Either use a GitHub personal access token as the password, or copy just `pi-proxy.py` and the `frontend/public/lite/` folder over with a USB stick (keep the same folder layout).
+
+Start it on boot with systemd:
+
+```bash
+sudo tee /etc/systemd/system/bus-buddy.service >/dev/null <<'UNIT'
+[Unit]
+Description=Bus Buddy Lite local server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+ExecStart=/usr/bin/python3 /home/pi/bus-buddy/pi-proxy.py
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+sudo systemctl enable --now bus-buddy
+```
+
+(Change `pi` to your username if it's different.) Then use `http://localhost:8080/lite/?kiosk=1` as the URL in Option 1 or 2.
+
+## Using the board
+
+| Do this | What happens |
+|---|---|
+| Tap a stop tab | Shows that stop and holds it for 60 s, then goes back to switching between Opp KR Ter and Varsity Pk every 10 s |
+| Hold a bus row for about half a second | Pins that service to the top of every stop (yellow corner on its plate). Hold again to unpin |
+| Tap ↻ | Fetches fresh times now |
+| Tap the night screen (1 am – 7 am) | Shows buses for 3 minutes |
+
+Reading a row: **Leave in 6 min, for the 10 min bus** means walk out the door in 6 minutes. If the next bus is too close to reach in time, the board aims for the one after it and says which one to skip. Greyed-out times are buses you can't make.
+
+## Nightly restart (all options, recommended)
 
 Long-running browsers slowly use more memory. Restart the Pi at 4 AM every day:
 
