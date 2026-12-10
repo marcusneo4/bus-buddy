@@ -14,6 +14,7 @@ vi.mock("../integrations/ltaClient.js", () => ({
   fetchTrafficImages: vi.fn(),
   fetchTrafficSpeedBands: vi.fn(),
   fetchEstTravelTimes: vi.fn(),
+  fetchBusRoutes: vi.fn(),
 }));
 
 vi.mock("../integrations/weatherClient.js", () => ({
@@ -212,5 +213,47 @@ describe("GET /api/weather", () => {
     expect(res.body.ambiance).toBe("sunny");
     expect(res.body.rainLater).toEqual({ fromHourSgt: 18, pct: 70 });
     expect(mockFetchWeather).toHaveBeenCalled();
+  });
+});
+
+const mockFetchBusRoutes = vi.mocked(
+  (await import("../integrations/ltaClient.js")).fetchBusRoutes
+);
+
+describe("GET /api/lastbus", () => {
+
+  it("returns 400 without stops", async () => {
+    const res = await request(app).get("/api/lastbus");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for a bad stop list", async () => {
+    const res = await request(app).get("/api/lastbus?stops=123,abc");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 502 when BusRoutes fails", async () => {
+    mockFetchBusRoutes.mockRejectedValueOnce(new Error("page 7 failed"));
+    const res = await request(app).get("/api/lastbus?stops=16131");
+    expect(res.status).toBe(502);
+    expect(res.body.error).toBe("Last bus data temporarily unavailable");
+  });
+
+  it("returns filtered last-bus times with a daily cache header", async () => {
+    mockFetchBusRoutes.mockResolvedValueOnce([
+      { ServiceNo: "201", BusStopCode: "16131", WD_LastBus: "2330", SAT_LastBus: "2330", SUN_LastBus: "-" },
+      { ServiceNo: "10", BusStopCode: "88888", WD_LastBus: "2300", SAT_LastBus: "2300", SUN_LastBus: "2300" },
+    ]);
+    const res = await request(app).get("/api/lastbus?stops=16131,16009");
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe(
+      "public, s-maxage=86400, stale-while-revalidate=86400"
+    );
+    expect(res.body).toEqual({
+      stops: {
+        "16131": { "201": { wd: "2330", sat: "2330", sun: null } },
+        "16009": {},
+      },
+    });
   });
 });

@@ -12,6 +12,7 @@ import {
   fetchTrafficImages,
   fetchTrafficSpeedBands,
   fetchEstTravelTimes,
+  fetchBusRoutes,
 } from "../integrations/ltaClient.js";
 import { fetchWeather } from "../integrations/weatherClient.js";
 import { normalizeServices } from "../domain/normalizeBusArrival.js";
@@ -21,6 +22,7 @@ import {
   aggregateTravelTimes,
   prioritizeCameras,
 } from "../domain/driving.js";
+import { lastBusByStop } from "../domain/lastBus.js";
 import { TtlCache } from "../lib/cache.js";
 import { env } from "../config/env.js";
 
@@ -31,6 +33,8 @@ const cache = new TtlCache(env.CACHE_TTL_MS);
 const DRIVING_CACHE_TTL_MS = 60_000;
 const WEATHER_CACHE_TTL_MS = 5 * 60_000;
 const WEATHER_CACHE_KEY = "weather:singapore";
+const LASTBUS_CACHE_KEY = "lastbus:routes";
+const LASTBUS_CACHE_TTL_MS = 24 * 3600_000;
 
 /** Wraps async route handlers so rejections are passed to central error middleware. */
 function wrapAsync(
@@ -134,6 +138,35 @@ router.get(
 
     const allFailed = stops.every((stop) => "error" in stop);
     res.status(allFailed ? 502 : 200).json({ fetchedAt: new Date().toISOString(), stops });
+  })
+);
+
+const lastBusStopsSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.split(",").map((code) => code.trim()))
+  .pipe(z.array(z.string().regex(/^\d{5}$/, "each stop must be a 5-digit code")).min(1).max(8));
+
+router.get(
+  "/lastbus",
+  wrapAsync(async (req: Request, res: Response) => {
+    const parsed = lastBusStopsSchema.safeParse(req.query.stops);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid query parameters",
+        details: parsed.error.issues.map((issue) => issue.message),
+      });
+      return;
+    }
+    try {
+      const rows = await cache.getOrLoad(LASTBUS_CACHE_KEY, () => fetchBusRoutes(), LASTBUS_CACHE_TTL_MS);
+      res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=86400");
+      res.json({ stops: lastBusByStop(rows, parsed.data) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`${ROUTE_TAG} /api/lastbus failed:`, message);
+      res.status(502).json({ error: "Last bus data temporarily unavailable" });
+    }
   })
 );
 

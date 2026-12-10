@@ -1,5 +1,13 @@
 import { env } from "../config/env.js";
 
+export interface LtaBusRoute {
+  ServiceNo: string;
+  BusStopCode: string;
+  WD_LastBus: string;
+  SAT_LastBus: string;
+  SUN_LastBus: string;
+}
+
 // ── Driving / Traffic interfaces ──────────────────────────────────────────────
 
 export interface LtaTrafficIncident {
@@ -292,4 +300,32 @@ export async function fetchEstTravelTimes(): Promise<LtaEstTravelTime[]> {
       };
     })
     .filter((row): row is LtaEstTravelTime => row !== null);
+}
+
+const BUS_ROUTES_PAGE = 500;
+const BUS_ROUTES_CONCURRENCY = 8;
+const BUS_ROUTES_MAX_PAGES = 120; // ~26k rows today; cap guards against a runaway loop
+
+/**
+ * All LTA BusRoutes rows (about 26k). Fetches 8 pages of 500 at a time until a
+ * short page arrives. Any page error rejects the whole call, so a partial
+ * table is never cached as if it were complete.
+ */
+export async function fetchBusRoutes(): Promise<LtaBusRoute[]> {
+  const rows: LtaBusRoute[] = [];
+  for (let first = 0; first < BUS_ROUTES_MAX_PAGES; first += BUS_ROUTES_CONCURRENCY) {
+    const batch = await Promise.all(
+      Array.from({ length: BUS_ROUTES_CONCURRENCY }, (_, i) =>
+        ltaFetch<LtaBusRoute>("/BusRoutes", (first + i) * BUS_ROUTES_PAGE)
+      )
+    );
+    let done = false;
+    for (const page of batch) {
+      if (done) break;
+      rows.push(...page);
+      if (page.length < BUS_ROUTES_PAGE) done = true;
+    }
+    if (done) return rows;
+  }
+  throw new Error("LTA BusRoutes did not end within the page limit");
 }
