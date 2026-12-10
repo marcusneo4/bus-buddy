@@ -80,6 +80,63 @@ router.get(
   })
 );
 
+/**
+ * All stops for the door board in one call: ?stops=16131:4,16009:8
+ * (stopCode:walkTimeMin pairs). One stop failing does not fail the others.
+ */
+const boardStopSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((raw) => raw.split(",").map((pair) => pair.trim()).filter(Boolean))
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .regex(/^\d{5}(:\d{1,2})?$/, "each stop must look like 16131 or 16131:4")
+          .transform((pair) => {
+            const [stopCode, walk] = pair.split(":");
+            return { stopCode, walkTimeMin: walk === undefined ? 5 : Math.min(60, Number(walk)) };
+          })
+      )
+      .min(1)
+      .max(8)
+  );
+
+router.get(
+  "/board",
+  wrapAsync(async (req: Request, res: Response) => {
+    const parsed = boardStopSchema.safeParse(req.query.stops);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid query parameters",
+        details: parsed.error.issues.map((issue) => issue.message),
+      });
+      return;
+    }
+
+    const results = await Promise.allSettled(
+      parsed.data.map(({ stopCode }) =>
+        cache.getOrLoad(`dashboard:${stopCode}`, () => fetchBusArrivals(stopCode))
+      )
+    );
+
+    const stops = parsed.data.map(({ stopCode, walkTimeMin }, i) => {
+      const result = results[i];
+      if (result.status === "fulfilled") {
+        return { stopCode, services: normalizeServices(result.value, walkTimeMin) };
+      }
+      const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
+      console.error(`${ROUTE_TAG} /api/board stop ${stopCode} failed:`, message);
+      return { stopCode, error: "Bus data temporarily unavailable" };
+    });
+
+    const allFailed = stops.every((stop) => "error" in stop);
+    res.status(allFailed ? 502 : 200).json({ fetchedAt: new Date().toISOString(), stops });
+  })
+);
+
 router.get(
   "/weather",
   wrapAsync(async (_req: Request, res: Response) => {

@@ -61,17 +61,29 @@
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
   :focus-visible { outline: 3px solid var(--lane); outline-offset: 2px; }
 
-  /* ── Header: where you are, what time it is, whether you need an umbrella ── */
+  /* ── Header: the one answer someone at the door needs: which bus, and when to leave ── */
   .top {
-    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
-    padding: 8px 18px 6px; flex: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 6px 18px 6px 12px; flex: none;
   }
-  .where { min-width: 0; }
-  #stopName {
-    font: 800 38px/1 var(--display); letter-spacing: -.005em;
+  .hero {
+    display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left;
+    border-left: 6px solid transparent; padding: 2px 0 2px 10px; border-radius: 2px;
+  }
+  .hero.go   { border-left-color: var(--lane); }
+  .hero.stay { border-left-color: var(--verge); }
+  .hero .plate { font-size: 40px; min-width: 88px; }
+  .hero .plate:empty { display: none; }
+  .heroText { min-width: 0; }
+  #heroSay {
+    display: block; font: 800 40px/1 var(--display); letter-spacing: -.005em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  #stopMeta { color: var(--haze); font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero.go #heroSay { color: var(--lane); }
+  .hero.stay #heroSay { color: var(--verge); }
+  #heroSub { display: block; color: var(--haze); font-size: 16px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #heroSub b { color: var(--chalk); font-weight: 700; }
+  .hero:active { opacity: .75; }
   .now { display: flex; align-items: flex-end; gap: 18px; flex: none; text-align: right; }
   #weather { display: flex; align-items: center; gap: 8px; color: var(--haze); font-size: 15px; line-height: 1.15; }
   #weather svg { width: 30px; height: 30px; flex: none; color: var(--haze); }
@@ -84,10 +96,12 @@
         that fills while the board is auto-rotating ── */
   .tabs { display: flex; background: var(--kerb); flex: none; padding: 0 8px; }
   .tab {
-    position: relative; flex: 1; min-height: 46px; padding: 8px 6px 10px;
-    font-size: 16px; font-weight: 700; color: var(--haze);
+    position: relative; flex: 1; min-height: 46px; padding: 5px 6px 8px;
+    font-size: 16px; font-weight: 700; line-height: 1.15; color: var(--haze);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  .tab small { display: block; font-size: 12px; font-weight: 500; color: var(--dusk); }
+  .tab[aria-selected="true"] small { color: var(--haze); }
   .tab[aria-selected="true"] { color: var(--chalk); }
   .tab::after {
     content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 4px;
@@ -147,6 +161,14 @@
   .t.target b { color: var(--chalk); }
   .t.missed { opacity: .38; }
 
+  /* Busy stops (6+ services): tighten rows so all of them fit on the 7" screen. */
+  main.dense .row { min-height: 48px; padding-top: 1px; padding-bottom: 1px; }
+  main.dense .say span { font-size: 14px; }
+  main.dense .t .meta { margin-top: 1px; }
+  main.dense .plate { font-size: 34px; }
+  main.dense .say b { font-size: 24px; }
+  main.dense .t b { font-size: 28px; }
+
   .note { padding: 44px 28px 44px 24px; max-width: 34em; border-left: 6px solid var(--seam); margin: 18px 0 0; }
   .note b { display: block; font: 700 32px/1.1 var(--display); margin-bottom: 8px; }
   .note span { color: var(--haze); font-size: 18px; }
@@ -193,7 +215,12 @@
 
   /* Phones (for checking from bed): stack the times under the instruction. */
   @media (max-width: 600px) {
-    #stopName { font-size: 28px; }
+    .top { flex-wrap: wrap; }
+    .hero { flex: 1 1 100%; order: 2; }
+    .hero .plate { font-size: 34px; min-width: 72px; }
+    #heroSay { font-size: 30px; }
+    #heroSub { white-space: normal; }
+    .now { margin-left: auto; }
     #clock { font-size: 32px; }
     #weather span { display: none; }
     .tab { font-size: 14px; }
@@ -219,10 +246,10 @@
 </svg>
 
 <header class="top">
-  <div class="where">
-    <h1 id="stopName">Bus Buddy</h1>
-    <p id="stopMeta">Loading bus times</p>
-  </div>
+  <button class="hero" id="hero" type="button" aria-live="polite">
+    <span class="plate" id="heroPlate"></span>
+    <span class="heroText"><b id="heroSay">Getting bus times</b><span id="heroSub">This takes a second or two.</span></span>
+  </button>
   <div class="now">
     <p id="weather" aria-live="polite"></p>
     <p id="clock">--:--</p>
@@ -295,7 +322,7 @@
 
   function $(id) { return document.getElementById(id); }
   var els = {
-    tabs: $("tabs"), list: $("list"), stopName: $("stopName"), stopMeta: $("stopMeta"),
+    tabs: $("tabs"), list: $("list"), hero: $("hero"), heroPlate: $("heroPlate"), heroSay: $("heroSay"), heroSub: $("heroSub"),
     clock: $("clock"), weather: $("weather"), shuttle: $("shuttle"), updated: $("updated"),
     refresh: $("refresh"), toast: $("toast"), sleep: $("sleep"), sleepClock: $("sleepClock")
   };
@@ -348,10 +375,12 @@
     return -1;
   }
   function wholeMinutes(iso, now) { var m = minutesUntil(iso, now); return m === null ? null : Math.floor(m); }
-  function instruction(status, iso, walkMin, now, skipped) {
+  // "~" marks a timetable estimate: LTA has no GPS fix on that bus, so it may run late or not at all.
+  function minText(m, live) { return m <= 0 ? "Arr" : (live ? "" : "~") + m; }
+  function instruction(status, iso, walkMin, now, skipped, live) {
     if (!status) return { say: "Not running", sub: "No buses from this stop right now" };
     var bus = wholeMinutes(iso, now);
-    var busTxt = bus <= 0 ? "arriving bus" : bus + " min bus";
+    var busTxt = bus <= 0 ? "arriving bus" : (live === false ? "~" : "") + bus + " min bus";
     var leave = Math.floor(minutesUntil(iso, now) - walkMin);
     var skip = skipped === null ? "" : ", skip the " + (skipped <= 0 ? "arriving" : skipped + " min") + " one";
     if (status === "go")   return { say: leave <= 0 ? "Leave now" : "Leave in " + leave + " min", sub: "for the " + busTxt + skip };
@@ -360,6 +389,51 @@
   }
   function crowdWord(c) { return c === "seats" ? "seats" : c === "standing" ? "standing" : c === "full" ? "full" : ""; }
   function typeWord(t) { return t === "double" ? "double" : t === "bendy" ? "bendy" : t === "single" ? "single" : ""; }
+
+  // ── Best way out: the soonest bus anyone can still walk to, across every stop ──
+  function departures(now) {
+    var list = [];
+    CONFIG.stops.forEach(function (stop) {
+      var entry = state.data[stop.code];
+      if (!entry) return;
+      entry.services.forEach(function (svc) {
+        var i = targetIndex(svc.arrivals, stop.walk, now);
+        if (i < 0) return;
+        var a = svc.arrivals[i], m = minutesUntil(a.at, now);
+        list.push({ no: svc.no, stop: stop, bus: m, leave: m - stop.walk, live: a.live });
+      });
+    });
+    return list.sort(function (x, y) { return x.leave - y.leave || x.bus - y.bus; });
+  }
+  function heroContent(now) {
+    var all = departures(now), best = all[0];
+    if (!best) {
+      var anyData = CONFIG.stops.some(function (s) { return state.data[s.code]; });
+      if (anyData) return { cls: "", plate: "", say: "No bus to catch right now", sub: "None of the 4 stops has a bus you can reach in time." };
+      var code = CONFIG.stops.map(function (s) { return state.errors[s.code]; }).filter(Boolean)[0];
+      var e = code ? ERR[code] || ERR.server : { say: "Getting bus times", sub: "This takes a second or two." };
+      return { cls: "", plate: "", say: e.say, sub: e.sub };
+    }
+    var leave = Math.floor(best.leave), bus = Math.floor(best.bus);
+    var say = leave <= 0 ? "Leave now" : "Leave in " + leave + " min";
+    var due = bus <= 0 ? "bus arriving" : "bus in " + (best.live ? "" : "~") + bus + " min";
+    var sub = "<b>" + esc(best.stop.label) + "</b>, " + due;
+    var next = all.filter(function (d) { return d.no !== best.no || d.stop !== best.stop; })[0];
+    if (next) {
+      var nl = Math.floor(next.leave);
+      sub += ". Or " + esc(next.no) + " from " + esc(next.stop.short) + (nl <= 0 ? ", leave now" : ", leave in " + nl + " min");
+    }
+    return { cls: best.leave <= CONFIG.goWindowMin ? "go" : "stay", plate: best.no, say: say, sub: sub, stop: best.stop.code };
+  }
+  var heroLast = {};
+  function renderHero(now) {
+    var h = heroContent(now);
+    if (heroLast.cls !== h.cls) els.hero.className = "hero " + h.cls;
+    if (heroLast.plate !== h.plate) els.heroPlate.textContent = h.plate;
+    if (heroLast.say !== h.say) els.heroSay.textContent = h.say;
+    if (heroLast.sub !== h.sub) els.heroSub.innerHTML = h.sub;
+    heroLast = h;
+  }
 
   // ── Condo shuttle (fixed timetable from the old Shuttle mode) ──────────────
   // Leaves Varsity Park every 30 min from 6:00 am; last run 7:30 pm; loop takes 20 min.
@@ -386,7 +460,7 @@
     return fetch(url, { signal: ctrl ? ctrl.signal : undefined, cache: "no-store" })
       .then(function (res) {
         if (!res.ok) {
-          var e = new Error(res.status === 502 || res.status === 503 ? "lta" : res.status === 400 ? "stop" : "server");
+          var e = new Error(res.status === 502 || res.status === 503 ? "lta" : res.status === 400 ? "stop" : res.status === 404 ? "missing" : "server");
           throw e;
         }
         return res.json();
@@ -403,17 +477,47 @@
 
   function fetchStop(stop) {
     return getJson(CONFIG.apiBase + "/dashboard?stopCode=" + encodeURIComponent(stop.code) + "&walkTimeMin=" + stop.walk)
-      .then(function (json) {
-        var services = json && Array.isArray(json.services) ? json.services : [];
-        return services.map(function (s) {
-          var arr = Array.isArray(s.arrivals) ? s.arrivals : [];
-          return {
-            no: String(s.serviceNo || "?"),
-            arrivals: arr.filter(function (a) { return a && typeof a.estimatedArrival === "string"; }).slice(0, 3)
-              .map(function (a) { return { at: a.estimatedArrival, crowd: a.crowdLevel || "unknown", type: a.busType || "unknown", live: !!a.isMonitored }; })
-          };
-        });
+      .then(function (json) { return normalizeServices(json && json.services); });
+  }
+
+  function normalizeServices(services) {
+    return (Array.isArray(services) ? services : []).map(function (s) {
+      var arr = Array.isArray(s.arrivals) ? s.arrivals : [];
+      return {
+        no: String(s.serviceNo || "?"),
+        arrivals: arr.filter(function (a) { return a && typeof a.estimatedArrival === "string"; }).slice(0, 3)
+          .map(function (a) { return { at: a.estimatedArrival, crowd: a.crowdLevel || "unknown", type: a.busType || "unknown", live: !!a.isMonitored }; })
+      };
+    });
+  }
+  function storeStop(code, services) { state.data[code] = { services: services }; delete state.errors[code]; return true; }
+
+  // One request for all stops (/api/board). Falls back to one request per stop if the
+  // server is older and doesn't have /api/board yet.
+  var boardSupported = true;
+  function fetchAllStops() {
+    var perStop = function () {
+      return Promise.all(CONFIG.stops.map(function (stop) {
+        return fetchStop(stop).then(function (services) { return storeStop(stop.code, services); },
+          function (err) { state.errors[stop.code] = err.message; return false; });
+      }));
+    };
+    if (!boardSupported) return perStop();
+    var q = CONFIG.stops.map(function (s) { return s.code + ":" + s.walk; }).join(",");
+    return getJson(CONFIG.apiBase + "/board?stops=" + encodeURIComponent(q)).then(function (json) {
+      var byCode = {};
+      (json && Array.isArray(json.stops) ? json.stops : []).forEach(function (st) { if (st && st.stopCode) byCode[st.stopCode] = st; });
+      return CONFIG.stops.map(function (stop) {
+        var st = byCode[stop.code];
+        if (st && Array.isArray(st.services)) return storeStop(stop.code, normalizeServices(st.services));
+        state.errors[stop.code] = "lta";
+        return false;
       });
+    }, function (err) {
+      if (err.message === "missing") { boardSupported = false; return perStop(); }
+      CONFIG.stops.forEach(function (stop) { state.errors[stop.code] = err.message; });
+      return CONFIG.stops.map(function () { return false; });
+    });
   }
 
   function pollAll() {
@@ -421,13 +525,7 @@
     state.inFlight = true;
     els.refresh.setAttribute("aria-busy", "true");
     clearTimeout(pollTimer);
-    Promise.all(CONFIG.stops.map(function (stop) {
-      return fetchStop(stop).then(function (services) {
-        state.data[stop.code] = { services: services };
-        delete state.errors[stop.code];
-        return true;
-      }, function (err) { state.errors[stop.code] = err.message; return false; });
-    })).then(function (results) {
+    fetchAllStops().then(function (results) {
       var ok = results.indexOf(true) !== -1;
       if (ok) state.lastSuccess = Date.now();
       var delay = ok || state.retried ? CONFIG.pollMs : CONFIG.retryMs;
@@ -448,6 +546,8 @@
     clearTimeout(weatherTimer);
     if (state.asleep) return;
     getJson(CONFIG.apiBase + "/weather").then(function (w) {
+      var t = w && w.temperatureC;
+      if (typeof t !== "number" || !isFinite(t) || t < 10 || t > 45) throw new Error("bad weather");
       state.weather = {
         temp: Math.round(Number(w.temperatureC) || 0),
         rain: Math.max(0, Math.min(100, Math.round(Number(w.rainProbabilityPct) || 0))),
@@ -456,7 +556,7 @@
       };
       state.weatherAt = Date.now();
       renderWeather();
-    }, function () { /* keep the last reading; header simply goes quiet if never loaded */ })
+    }).catch(function () { /* keep the last good reading; header stays quiet if there never was one */ })
       .then(function () { weatherTimer = setTimeout(pollWeather, CONFIG.weatherMs); });
   }
 
@@ -469,16 +569,10 @@
       var on = s.code === state.active;
       var off = state.errors[s.code] && !state.data[s.code] ? ' <span class="off">offline</span>' : "";
       html += '<button class="tab" role="tab" aria-selected="' + on + '" data-code="' + s.code + '" title="' +
-              esc(s.label) + '">' + esc(s.short) + off + "</button>";
+              esc(s.label) + '">' + esc(s.short) + off + "<small>" + s.walk + " min walk</small></button>";
     });
     els.tabs.innerHTML = html;
     restartRotateBar();
-  }
-
-  function renderHeader() {
-    var s = stopByCode(state.active);
-    els.stopName.textContent = s.label;
-    els.stopMeta.textContent = s.walk + " min walk from the door, stop " + s.code;
   }
 
   function renderWeather() {
@@ -507,9 +601,10 @@
   }
 
   function renderList() {
-    renderHeader();
     var code = state.active, entry = state.data[code], err = state.errors[code];
     rowRefs = [];
+    els.list.className = entry && entry.services.length > 5 ? "dense" : "";
+    state.hasEstimates = !!entry && entry.services.some(function (s) { return s.arrivals.some(function (a) { return !a.live; }); });
     if (!entry) {
       var e = err ? ERR[err] || ERR.server : { say: "Getting bus times", sub: "This takes a second or two." };
       els.list.innerHTML = '<div class="note"><b>' + e.say + "</b><span>" + e.sub + "</span></div>";
@@ -558,12 +653,12 @@
       var status = target ? statusFor(target.at, walk, now) : null;
       var cls = "row " + (status || "none");
       if (ref.last.cls !== cls) { ref.row.className = cls; ref.last.cls = cls; }
-      var msg = instruction(status, target && target.at, walk, now, ti > 0 ? wholeMinutes(arr[ti - 1].at, now) : null);
+      var msg = instruction(status, target && target.at, walk, now, ti > 0 ? wholeMinutes(arr[ti - 1].at, now) : null, target && target.live);
       put(ref, "say", ref.say, msg.say);
       put(ref, "sub", ref.sub, msg.sub);
       ref.times.forEach(function (cell, i) {
         var m = wholeMinutes(arr[i].at, now);
-        put(ref, "t" + i, cell.firstChild, m === null ? "–" : m <= 0 ? "Arr" : m + "<small>min</small>", true);
+        put(ref, "t" + i, cell.firstChild, m === null ? "–" : m <= 0 ? "Arr" : minText(m, arr[i].live) + "<small>min</small>", true);
         var c = "t" + (i === ti ? " target" : (ti === -1 || i < ti) ? " missed" : "");
         if (ref.last["c" + i] !== c) { cell.className = c; ref.last["c" + i] = c; }
       });
@@ -579,6 +674,7 @@
     if (state.asleep) return;
 
     rotateIfDue(now);
+    renderHero(now);
     tickRows(now);
 
     var minuteKey = Math.floor(now / 60000);
@@ -588,7 +684,7 @@
     var t = state.lastSuccess ? sgt(state.lastSuccess) : null;
     els.updated.textContent = !t ? "" : stale
       ? "Times may be out of date, last checked " + hhmm(t.h, t.m)
-      : "Checked " + hhmm(t.h, t.m);
+      : "Checked " + hhmm(t.h, t.m) + (state.hasEstimates ? ". ~ means no GPS" : "");
     els.updated.className = stale ? "stale" : "";
   }
 
@@ -682,6 +778,7 @@
     var btn = e.target.closest ? e.target.closest(".tab") : null;
     if (btn) selectStop(btn.getAttribute("data-code"), true);
   });
+  els.hero.addEventListener("click", function () { if (heroLast.stop) selectStop(heroLast.stop, true); });
   els.refresh.addEventListener("click", function () { pollAll(); if (Date.now() - state.weatherAt > 60000) pollWeather(); });
   els.sleep.addEventListener("click", wake);
   els.sleep.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wake(); } });
@@ -700,7 +797,7 @@
   setInterval(tick, 1000);
 
   // For tests only.
-  window.__busBuddyLite = { statusFor: statusFor, targetIndex: targetIndex, shuttleText: shuttleText,
+  window.__busBuddyLite = { statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, shuttleText: shuttleText,
                             isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state };
 })();
 </script>

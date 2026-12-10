@@ -171,6 +171,26 @@ class Handler(SimpleHTTPRequestHandler):
                 "fetchedAt": datetime.now(timezone.utc).isoformat(),
                 "services": services,
             })
+        if url.path == "/api/board":
+            # All stops in one call: ?stops=16131:4,16009:8 (same shape as the Vercel backend)
+            raw = (urllib.parse.parse_qs(url.query).get("stops") or [""])[0]
+            pairs = [x.strip() for x in raw.split(",") if x.strip()]
+            codes = [x.split(":")[0] for x in pairs]
+            if not codes or len(codes) > 8 or not all(len(c) == 5 and c.isdigit() for c in codes):
+                return self.send_json(400, {"error": "stops must look like 16131:4,16009:8"})
+            if not LTA_KEY:
+                return self.send_json(502, {"error": "LTA_API_KEY is not set on the Pi"})
+            stops = []
+            for code in codes:
+                try:
+                    services = cached(f"bus:{code}", BUS_TTL, lambda c=code: fetch_dashboard(c))
+                    stops.append({"stopCode": code, "services": services})
+                except (urllib.error.URLError, ValueError, TimeoutError) as err:
+                    self.log_error("LTA fetch failed for %s: %s", code, err)
+                    stops.append({"stopCode": code, "error": "Bus data temporarily unavailable"})
+            all_failed = all("error" in st for st in stops)
+            return self.send_json(502 if all_failed else 200, {
+                "fetchedAt": datetime.now(timezone.utc).isoformat(), "stops": stops})
         if url.path == "/api/weather":
             try:
                 return self.send_json(200, cached("weather", WEATHER_TTL, fetch_weather))

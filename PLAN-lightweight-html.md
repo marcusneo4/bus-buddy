@@ -240,3 +240,24 @@ chromium-browser --kiosk --noerrdialogs --disable-infobars \
 4. **Keep Road jam at all,** or drop it from the kiosk?
 5. **Same 4 stops and walk times,** or any changes?
 6. **Should the React app stay** at `/`, or should Lite replace it fully?
+
+---
+
+## Round 3: door-screen focus (checked against live LTA data, 10 Dec 2026)
+
+Purpose confirmed: a screen at the house door for anyone about to leave and take a bus. So the board stays bus-only (no Road jam or cameras on the Pi).
+
+Findings from the live site (`bus-buddy-mu.vercel.app`, 9:46 pm):
+- 5 of 6 services at Kent Ridge Ter were **timetable estimates** (LTA `Monitored=0`), shown the same as GPS-tracked buses
+- A bad weather reply rendered as "0°, 0% chance of rain"
+- 4 separate requests a minute; one stop took 4.4 s (Vercel cold start)
+- Kent Ridge Ter has 6 services; only 5 fit on screen
+- Road jam uses the travel-time fallback (all expressways score 7); LTA speed bands likely not enabled on the key
+
+Changes:
+- **Best way out** across all 4 stops in the header: plate + "Leave in 3 min" + stop, bus time and the next alternative. Tap it to jump to that stop
+- **"~" before timetable estimates**, plus "~ means no GPS" in the footer when any are shown
+- **`/api/board?stops=16131:4,…`**: one request for all stops (`api/board.ts`, route + 6 tests); also in `pi-proxy.py`. The page falls back to per-stop requests if the server is older
+- **Dense rows** when a stop has 6+ services, so all of them fit at 800×480
+- **Weather validation**: no temperature in the reply means no weather shown; the 10-minute retry keeps running
+- Tabs show each stop's walk time

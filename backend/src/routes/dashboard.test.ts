@@ -143,6 +143,55 @@ describe("GET /api/dashboard", () => {
   });
 });
 
+describe("GET /api/board", () => {
+  it("returns 400 when stops is missing", async () => {
+    const res = await request(app).get("/api/board");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when a stop code is malformed", async () => {
+    const res = await request(app).get("/api/board?stops=12345:4,abc");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for more than 8 stops", async () => {
+    const stops = Array.from({ length: 9 }, (_, i) => `1000${i}`).join(",");
+    const res = await request(app).get(`/api/board?stops=${stops}`);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns every stop with its own walk time applied", async () => {
+    // Built after fake timers start so arrival times are relative to the frozen clock.
+    mockFetchBusArrivals.mockResolvedValue([makeBusArrival("151", [5, 15, 25])]);
+    const res = await request(app).get("/api/board?stops=21001:4,21002:8");
+    expect(res.status).toBe(200);
+    expect(res.body.stops).toHaveLength(2);
+    expect(res.body.stops[0].stopCode).toBe("21001");
+    // 151 arrives in 5 min: with a 4 min walk you leave in 1 min (leave); with 8 min it's gone.
+    const svc151 = (stop: { services: { serviceNo: string; status: string }[] }) =>
+      stop.services.find((s) => s.serviceNo === "151");
+    expect(svc151(res.body.stops[0])?.status).toBe("leave");
+    expect(svc151(res.body.stops[1])?.status).toBe("gone");
+  });
+
+  it("keeps working stops when one stop fails", async () => {
+    mockFetchBusArrivals.mockImplementation(async (code: string) => {
+      if (code === "22002") throw new Error("LTA down");
+      return mockBusServices;
+    });
+    const res = await request(app).get("/api/board?stops=22001:4,22002:8");
+    expect(res.status).toBe(200);
+    expect(res.body.stops[0].services).toHaveLength(2);
+    expect(res.body.stops[1]).toEqual({ stopCode: "22002", error: "Bus data temporarily unavailable" });
+  });
+
+  it("returns 502 when every stop fails", async () => {
+    mockFetchBusArrivals.mockRejectedValue(new Error("LTA down"));
+    const res = await request(app).get("/api/board?stops=23001,23002");
+    expect(res.status).toBe(502);
+  });
+});
+
 describe("GET /api/weather", () => {
   it("returns 502 when weather fetch throws", async () => {
     mockFetchWeather.mockRejectedValueOnce(new Error("Open-Meteo down"));
