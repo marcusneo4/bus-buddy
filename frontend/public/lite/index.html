@@ -112,9 +112,13 @@
   .tab.rotating::after { animation: fill var(--rotate-ms) linear forwards; }
   @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   .tab .off { color: var(--signal); font-weight: 500; }
+  /* Page tabs (Roads, Checkpoints, Shuttle): narrower, set apart by a divider */
+  .tabsep { flex: none; width: 1px; margin: 9px 6px; background: var(--seam); }
+  .tab.pg { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; }
 
   /* ── Departures ── */
-  main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  main, .page { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  [hidden] { display: none !important; }
   .row {
     display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 16px;
     min-height: 61px; padding: 5px 18px 5px 14px;
@@ -223,7 +227,8 @@
     .now { margin-left: auto; }
     #clock { font-size: 32px; }
     #weather span { display: none; }
-    .tab { font-size: 14px; }
+    .tabs { overflow-x: auto; }
+    .tab { font-size: 14px; flex: 1 0 auto; }
     .row { grid-template-columns: 76px minmax(0, 1fr); gap: 4px 12px; }
     .plate { font-size: 32px; min-width: 70px; }
     .times { grid-column: 2; }
@@ -256,9 +261,12 @@
   </div>
 </header>
 
-<nav class="tabs" id="tabs" role="tablist" aria-label="Bus stops"></nav>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Bus stops and pages"></nav>
 
 <main id="list" aria-live="polite"></main>
+<section class="page" data-page="roads" id="roads" hidden></section>
+<section class="page" data-page="checkpoints" id="checkpoints" hidden></section>
+<section class="page" data-page="shuttle" id="shuttlePage" hidden></section>
 
 <footer class="foot">
   <p id="shuttle"></p>
@@ -302,7 +310,15 @@
       { code: "17019", label: "Varsity Pk",         short: "Varsity Pk",  walk: 8 },
       { code: "17011", label: "Opp Varsity Pk",     short: "Opp Varsity", walk: 8 }
     ],
-    shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20 }
+    shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20 },
+    // Extra pages after the stop tabs. The bus board is always home.
+    pages: [
+      { id: "roads", label: "Roads", sub: "Expressways" },
+      { id: "checkpoints", label: "Checkpoints", sub: "Woodlands, Tuas" },
+      { id: "shuttle", label: "Shuttle", sub: "Condo loop" }
+    ],
+    idleReturnMs: 60000,       // on another page, 60 s without a touch returns to the buses
+    drivingMemoMs: 2 * 60000   // Roads and Checkpoints share one /api/driving fetch for 2 min
   };
   var SGT_OFFSET_MS = 8 * 3600000;   // Singapore has no daylight saving
   var STORE = "busBuddyLite_v2";
@@ -316,7 +332,8 @@
     lastSuccess: 0, nextPollAt: 0, inFlight: false, retried: false,
     weather: null, weatherAt: 0,
     asleep: false, wakeUntil: 0,
-    rotatePausedUntil: 0, rotateAt: 0
+    rotatePausedUntil: 0, rotateAt: 0,
+    page: "bus", idleAt: Date.now()
   };
   var pollTimer = null, weatherTimer = null;
 
@@ -568,8 +585,13 @@
     CONFIG.stops.forEach(function (s) {
       var on = s.code === state.active;
       var off = state.errors[s.code] && !state.data[s.code] ? ' <span class="off">offline</span>' : "";
-      html += '<button class="tab" role="tab" aria-selected="' + on + '" data-code="' + s.code + '" title="' +
+      html += '<button class="tab" role="tab" aria-selected="' + (on && state.page === "bus") + '" data-code="' + s.code + '" title="' +
               esc(s.label) + '">' + esc(s.short) + off + "<small>" + s.walk + " min walk</small></button>";
+    });
+    html += '<span class="tabsep" aria-hidden="true"></span>';
+    CONFIG.pages.forEach(function (p) {
+      html += '<button class="tab pg" role="tab" aria-selected="' + (state.page === p.id) + '" data-page="' + p.id + '">' +
+              esc(p.label) + "<small>" + esc(p.sub) + "</small></button>";
     });
     els.tabs.innerHTML = html;
     restartRotateBar();
@@ -673,9 +695,14 @@
     if (c !== lastClock) { els.clock.textContent = c; els.sleepClock.textContent = c; lastClock = c; }
     if (state.asleep) return;
 
+    if (state.page !== "bus" && now - state.idleAt >= CONFIG.idleReturnMs) {
+      state.rotatePausedUntil = 0;
+      showPage("bus", false);
+    }
     rotateIfDue(now);
     renderHero(now);
-    tickRows(now);
+    if (state.page === "bus") tickRows(now);
+    else PAGES[state.page].tick(now);
 
     var minuteKey = Math.floor(now / 60000);
     if (minuteKey !== lastShuttleMin) { els.shuttle.innerHTML = shuttleText(now); lastShuttleMin = minuteKey; }
@@ -690,7 +717,7 @@
 
   // ── Auto-rotate between the two main stops ─────────────────────────────────
   function rotating(now) {
-    return now >= state.rotatePausedUntil && CONFIG.rotateStops.indexOf(state.active) !== -1;
+    return state.page === "bus" && now >= state.rotatePausedUntil && CONFIG.rotateStops.indexOf(state.active) !== -1;
   }
   function restartRotateBar() {
     var tab = els.tabs.querySelector('[aria-selected="true"]');
@@ -699,7 +726,7 @@
     if (rotating(Date.now())) { void tab.offsetWidth; tab.classList.add("rotating"); }
   }
   function rotateIfDue(now) {
-    if (now < state.rotatePausedUntil) return;
+    if (state.page !== "bus" || now < state.rotatePausedUntil) return;
     if (CONFIG.rotateStops.indexOf(state.active) === -1) {   // pause ended on a side stop: return home
       selectStop(CONFIG.rotateStops[0], false);
       return;
@@ -712,6 +739,7 @@
   }
   function selectStop(code, byUser) {
     var now = Date.now();
+    if (state.page !== "bus") showPage("bus", byUser);
     if (byUser) state.rotatePausedUntil = now + CONFIG.rotatePauseMs;
     state.rotateAt = now + CONFIG.rotateMs;
     if (code !== state.active) {
@@ -722,13 +750,66 @@
     renderTabs(); renderList(); tickRows(now);
   }
 
+  // ── Pages: Roads, Checkpoints, Shuttle ─────────────────────────────────────
+  // Each page module is { enter(), leave(), tick(now) }. enter starts its own polling,
+  // leave stops it, so a page only costs network and CPU while it is on screen.
+  var PAGES = {};
+  function pageEl(id) { return id === "bus" ? els.list : document.querySelector('section[data-page="' + id + '"]'); }
+  function showPage(id, byUser) {
+    if (id !== "bus" && !PAGES[id]) id = "bus";
+    var now = Date.now();
+    state.idleAt = now;
+    if (id === state.page) return;
+    if (PAGES[state.page]) PAGES[state.page].leave();
+    pageEl(state.page).hidden = true;
+    state.page = id;
+    pageEl(id).hidden = false;
+    pageEl(id).scrollTop = 0;
+    if (id === "bus") {
+      state.rotateAt = now + CONFIG.rotateMs;
+      renderTabs(); renderList(); tickRows(now);
+      return;
+    }
+    renderTabs();
+    PAGES[id].enter();
+    PAGES[id].tick(now);
+  }
+
+  // Roads and Checkpoints share one /api/driving response, kept for 2 min.
+  var drivingMemo = { at: 0, promise: null };
+  function getDriving() {
+    var now = Date.now();
+    if (drivingMemo.promise && now - drivingMemo.at < CONFIG.drivingMemoMs) return drivingMemo.promise;
+    drivingMemo.at = now;
+    drivingMemo.promise = getJson(CONFIG.apiBase + "/driving").catch(function (err) {
+      drivingMemo.at = 0;   // don't hold on to a failure
+      throw err;
+    });
+    return drivingMemo.promise;
+  }
+
+  // Placeholder modules; each page replaces its own below.
+  function placeholderPage(id, title, needsDriving) {
+    return {
+      enter: function () {
+        pageEl(id).innerHTML = '<div class="note"><b>' + esc(title) + "</b><span>Coming up.</span></div>";
+        if (needsDriving) getDriving().catch(function () {});
+      },
+      leave: function () {},
+      tick: function () {}
+    };
+  }
+  PAGES.roads = placeholderPage("roads", "Roads", true);
+  PAGES.checkpoints = placeholderPage("checkpoints", "Checkpoints", true);
+  PAGES.shuttle = placeholderPage("shuttle", "Shuttle", false);
+
   // ── Night mode ─────────────────────────────────────────────────────────────
   function checkSleep(now) {
     var should = isSleepHour(now) && now > state.wakeUntil;
     if (should === state.asleep) return;
     state.asleep = should;
     document.body.classList.toggle("asleep", should);
-    if (should) { clearTimeout(pollTimer); clearTimeout(weatherTimer); }
+    if (should) { if (state.page !== "bus") showPage("bus", false); clearTimeout(pollTimer); clearTimeout(weatherTimer); }
     else { pollAll(); pollWeather(); }
   }
   function wake() {
@@ -776,11 +857,14 @@
   // ── Events ─────────────────────────────────────────────────────────────────
   els.tabs.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest(".tab") : null;
-    if (btn) selectStop(btn.getAttribute("data-code"), true);
+    if (!btn) return;
+    if (btn.hasAttribute("data-page")) showPage(btn.getAttribute("data-page"), true);
+    else selectStop(btn.getAttribute("data-code"), true);
   });
   els.hero.addEventListener("click", function () { if (heroLast.stop) selectStop(heroLast.stop, true); });
   els.refresh.addEventListener("click", function () { pollAll(); if (Date.now() - state.weatherAt > 60000) pollWeather(); });
   els.sleep.addEventListener("click", wake);
+  document.addEventListener("pointerdown", function () { state.idleAt = Date.now(); }, true);
   els.sleep.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wake(); } });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { clearTimeout(pollTimer); return; }
@@ -798,7 +882,8 @@
 
   // For tests only.
   window.__busBuddyLite = { statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, shuttleText: shuttleText,
-                            isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state };
+                            isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state,
+                            showPage: showPage, getDriving: getDriving, PAGES: PAGES };
 })();
 </script>
 </body>
