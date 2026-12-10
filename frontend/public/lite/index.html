@@ -177,6 +177,28 @@
   .note b { display: block; font: 700 32px/1.1 var(--display); margin-bottom: 8px; }
   .note span { color: var(--haze); font-size: 18px; }
 
+  /* ── Roads page: one row per expressway, numbers and words only ── */
+  .roads { display: flex; flex-direction: column; min-height: 100%; }
+  .road {
+    display: grid; grid-template-columns: 74px 124px minmax(0, 1fr) minmax(0, 1fr) 150px; align-items: center; gap: 10px;
+    min-height: 34px; padding: 1px 18px 1px 14px; border-bottom: 1px solid var(--seam);
+  }
+  .badge {
+    justify-self: start; min-width: 62px; padding: 1px 8px 0; border-radius: 4px; text-align: center;
+    background: linear-gradient(180deg, #ffffff 0%, var(--plate) 55%, #e6eae5 100%); color: #15202a;
+    font: 800 23px/1.15 var(--display); letter-spacing: .01em;
+    box-shadow: inset 0 0 0 1.5px var(--plate-edge), 0 1px 0 rgba(0,0,0,.28);
+  }
+  .road .st { font: 700 22px/1 var(--display); white-space: nowrap; }
+  .road .st small { font: 500 13px var(--text); color: var(--dusk); margin-left: 3px; }
+  .st.clear { color: var(--verge); } .st.slow { color: var(--lane); } .st.jammed { color: var(--signal); }
+  .dir { color: var(--haze); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dir b { font: 700 21px/1 var(--display); color: var(--chalk); margin-left: 4px; }
+  .chip { justify-self: end; max-width: 100%; font-size: 13px; font-weight: 700; color: var(--lane); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roadNote { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; padding: 5px 18px 5px 20px; color: var(--haze); font-size: 15px; }
+  .roadNote span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roadNote b { color: var(--chalk); }
+
   /* ── Footer: condo shuttle + data freshness ── */
   .foot {
     display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -234,6 +256,10 @@
     .times { grid-column: 2; }
     .t { width: auto; min-width: 64px; text-align: left; }
     .t .meta { justify-content: flex-start; }
+    .road { grid-template-columns: 62px minmax(0, 1fr) minmax(0, auto); gap: 2px 10px; padding: 5px 12px; }
+    .road .dir { grid-column: 2 / 4; }
+    .road .chip { grid-row: 1; grid-column: 3; }
+    .badge { min-width: 54px; font-size: 20px; }
     .foot { flex-wrap: wrap; row-gap: 0; padding-top: 6px; padding-bottom: 6px; }
     #shuttle { white-space: normal; flex-basis: 100%; }
     .fresh { margin-left: auto; }
@@ -799,7 +825,104 @@
       tick: function () {}
     };
   }
-  PAGES.roads = placeholderPage("roads", "Roads", true);
+
+  // ── Roads: expressways as numbers and words. Data: /api/driving every 2 min while open ──
+  var ROAD_ORDER = ["AYE", "PIE", "BKE", "KJE", "CTE", "SLE", "TPE", "ECP", "MCE", "KPE"];
+  var WEST_ROADS = ["AYE", "PIE", "BKE", "KJE", "MCE"];
+  var ROAD_CODE_WORDS = /^(AYE|PIE|BKE|KJE|CTE|SLE|TPE|ECP|MCE|KPE)$/;
+  var ERR_DRIVING = {
+    missing: { say: "Roads and checkpoints need the online server", sub: "The Pi's local server only does buses. Open the board from the Vercel address to see these." }
+  };
+  function titleCase(s) {
+    return String(s || "").toLowerCase().replace(/[a-z]+/g, function (w) {
+      return ROAD_CODE_WORDS.test(w.toUpperCase()) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1);
+    });
+  }
+  function incidentTime(msg) {   // "(10/12)20:49 ..." -> minutes since 1 Jan-ish, for ordering only
+    var m = /^\((\d{1,2})\/(\d{1,2})\)(\d{1,2}):(\d{2})/.exec(msg || "");
+    return m ? { key: ((+m[2]) * 31 + (+m[1])) * 1440 + (+m[3]) * 60 + (+m[4]), h: +m[3], min: +m[4] } : null;
+  }
+  function incidentRoad(msg) { var m = / on ([A-Z]{3})\b/.exec(msg || ""); return m ? m[1] : null; }
+  function incidentWord(type, n) {
+    var t = String(type || "").toLowerCase();
+    var w = /breakdown/.test(t) ? "breakdown" : /roadwork/.test(t) ? "roadworks" : /accident/.test(t) ? "accident" : t || "incident";
+    return n + " " + w + (n > 1 && (w === "breakdown" || w === "accident" || w === "incident") ? "s" : "");
+  }
+  function incidentLine(incidents) {
+    var west = incidents.filter(function (i) { return WEST_ROADS.indexOf(incidentRoad(i.Message)) !== -1 && incidentTime(i.Message); });
+    var newest = function (list) { return list.sort(function (a, b) { return incidentTime(b.Message).key - incidentTime(a.Message).key; })[0]; };
+    // Breakdowns and accidents change a trip; roadworks are planned and already counted per road.
+    var pick = newest(west.filter(function (i) { return !/roadwork/i.test(i.Type); })) || newest(west);
+    if (!pick) return "No incidents on western expressways.";
+    var t = incidentTime(pick.Message);
+    var text = pick.Message.replace(/^\([^)]*\)\d{1,2}:\d{2}\s*/, "").replace(/^Vehicle /, "")
+      .replace(/\((towards [^)]+)\)/, "$1,").replace(/\s*\.$/, "");
+    return "<b>" + hhmm(t.h, t.min) + "</b> " + esc(text);
+  }
+  function roadRows(d) {
+    var exByCode = {}, ttByCode = {}, incByCode = {};
+    (Array.isArray(d.expressways) ? d.expressways : []).forEach(function (e) { if (e) exByCode[String(e.code || e.name).toUpperCase()] = e; });
+    (Array.isArray(d.travelTimes) ? d.travelTimes : []).forEach(function (t) {
+      if (!t || !t.name) return;
+      var k = String(t.name).toUpperCase();
+      (ttByCode[k] = ttByCode[k] || []).push(t);
+    });
+    var incidents = Array.isArray(d.incidents) ? d.incidents.filter(function (i) { return i && typeof i.Message === "string"; }) : [];
+    incidents.forEach(function (i) {
+      var road = incidentRoad(i.Message);
+      if (!road) return;
+      var byType = incByCode[road] = incByCode[road] || {};
+      var w = incidentWord(i.Type, 1).replace(/^1 /, "");
+      byType[w] = (byType[w] || 0) + 1;
+    });
+    return {
+      rows: ROAD_ORDER.filter(function (c) { return exByCode[c] || ttByCode[c]; }).map(function (code) {
+        var ex = exByCode[code];
+        var dirs = (ttByCode[code] || []).slice().sort(function (a, b) { return a.direction - b.direction; }).slice(0, 2);
+        var chips = Object.keys(incByCode[code] || {}).map(function (w) { return incidentWord(w, incByCode[code][w]); });
+        return { code: code, status: ex && ex.status, estimate: !!ex && ex.source === "estimate", dirs: dirs, chip: chips.join(", ") };
+      }),
+      note: incidentLine(incidents)
+    };
+  }
+  var roads = { timer: null, data: null, at: 0, err: null, gen: 0 };
+  function renderRoads() {
+    var el = pageEl("roads");
+    if (!roads.data) {
+      var e = roads.err ? ERR_DRIVING[roads.err] || ERR[roads.err] || ERR.server : { say: "Getting road conditions", sub: "This takes a second or two." };
+      el.innerHTML = '<div class="note"><b>' + e.say + "</b><span>" + e.sub + "</span></div>";
+      return;
+    }
+    var r = roadRows(roads.data);
+    if (!r.rows.length) { el.innerHTML = '<div class="note"><b>No road data from LTA</b><span>Trying again in 2 minutes.</span></div>'; return; }
+    var t = sgt(roads.at);
+    el.innerHTML = '<div class="roads">' + r.rows.map(function (row) {
+      var st = row.status === "jammed" ? "Jammed" : row.status === "slow" ? "Slow" : row.status === "clear" ? "Clear" : "";
+      return '<div class="road"><span class="badge">' + row.code + "</span>" +
+        '<span class="st ' + esc(row.status || "") + '">' + st + (st && row.estimate ? "<small>estimated</small>" : "") + "</span>" +
+        [0, 1].map(function (i) {
+          var dir = row.dirs[i];
+          return '<span class="dir">' + (dir ? esc(titleCase(dir.farEndPoint)) + "<b>" + Math.round(dir.totalMinutes) + "</b> min" : "") + "</span>";
+        }).join("") +
+        '<span class="chip">' + esc(row.chip) + "</span></div>";
+    }).join("") + '<p class="roadNote"><span>' + r.note + "</span><span>" + (roads.err ? "Couldn't refresh, " : "") + "as of " + hhmm(t.h, t.m) + "</span></p></div>";
+  }
+  function loadRoads() {
+    var gen = roads.gen;
+    getDriving().then(function (d) {
+      if (gen !== roads.gen) return;
+      roads.data = d; roads.at = Date.now(); roads.err = null; renderRoads();
+    }, function (err) {
+      if (gen !== roads.gen) return;
+      roads.err = err.message; renderRoads();
+    });
+    roads.timer = setTimeout(loadRoads, CONFIG.drivingMemoMs + 500);
+  }
+  PAGES.roads = {
+    enter: function () { roads.gen++; renderRoads(); loadRoads(); },
+    leave: function () { roads.gen++; clearTimeout(roads.timer); },
+    tick: function () {}
+  };
   PAGES.checkpoints = placeholderPage("checkpoints", "Checkpoints", true);
   PAGES.shuttle = placeholderPage("shuttle", "Shuttle", false);
 
