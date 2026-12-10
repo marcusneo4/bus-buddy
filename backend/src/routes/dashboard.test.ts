@@ -62,6 +62,7 @@ const mockWeather = {
   temperatureC: 30,
   rainProbabilityPct: 20,
   ambiance: "sunny" as const,
+  rainLater: { fromHourSgt: 18, pct: 70 },
 };
 
 beforeEach(() => {
@@ -209,6 +210,7 @@ describe("GET /api/weather", () => {
     expect(res.body.temperatureC).toBe(30);
     expect(res.body.rainProbabilityPct).toBe(20);
     expect(res.body.ambiance).toBe("sunny");
+    expect(res.body.rainLater).toEqual({ fromHourSgt: 18, pct: 70 });
     expect(mockFetchWeather).toHaveBeenCalled();
   });
 });
