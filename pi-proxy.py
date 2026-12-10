@@ -19,7 +19,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -47,6 +47,7 @@ LAT = os.environ.get("SINGAPORE_LAT", "1.2966")
 LON = os.environ.get("SINGAPORE_LON", "103.7764")
 BUS_TTL = 25          # seconds; LTA refreshes about every 20 s
 WEATHER_TTL = 300
+LASTBUS_TTL = 24 * 3600  # BusRoutes changes rarely
 
 _cache = {}
 _lock = threading.Lock()
@@ -114,18 +115,82 @@ def fetch_weather():
     params = urllib.parse.urlencode({
         "latitude": LAT, "longitude": LON,
         "current": "temperature_2m,weather_code,precipitation",
-        "hourly": "precipitation_probability", "forecast_hours": "1", "timezone": "Asia/Singapore",
+        "hourly": "precipitation_probability", "forecast_hours": "13", "timezone": "Asia/Singapore",
     })
     data = get_json(f"{METEO_BASE}/forecast?{params}")
     cur = data.get("current") or {}
     if not isinstance(cur.get("temperature_2m"), (int, float)):
         raise ValueError("weather: missing temperature")
-    rain = ((data.get("hourly") or {}).get("precipitation_probability") or [0])[0] or 0
+    hourly = data.get("hourly") or {}
+    rain = (hourly.get("precipitation_probability") or [0])[0] or 0
     rain = max(0, min(100, round(rain)))
     code = int(cur.get("weather_code") or 0)
     is_rain = 61 <= code <= 67 or 80 <= code <= 82 or 95 <= code <= 99
     ambiance = "rain" if is_rain or rain >= 50 else "cloudy" if code >= 2 or rain >= 20 else "sunny"
-    return {"temperatureC": round(cur["temperature_2m"]), "rainProbabilityPct": rain, "ambiance": ambiance}
+    return {"temperatureC": round(cur["temperature_2m"]), "rainProbabilityPct": rain, "ambiance": ambiance,
+            "rainLater": rain_later(hourly.get("time") or [], hourly.get("precipitation_probability") or [],
+                                    time.time())}
+
+
+def rain_later(times, probs, now_s):
+    """Same rule as backend computeRainLater: first hour after the current one, before 1 am SGT, >= 60%."""
+    sgt = timezone(timedelta(hours=8))
+    now = datetime.fromtimestamp(now_s, sgt)
+    hour_start = now.replace(minute=0, second=0, microsecond=0)
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    cutoff = day + timedelta(hours=1 if now.hour < 1 else 25)
+    for t, pct in zip(times, probs):
+        try:
+            slot = datetime.fromisoformat(t).replace(tzinfo=sgt)
+        except (TypeError, ValueError):
+            continue
+        if slot <= hour_start or slot >= cutoff or not isinstance(pct, (int, float)):
+            continue
+        if pct >= 60:
+            return {"fromHourSgt": slot.hour, "pct": round(pct)}
+    return None
+
+
+# ── Last bus: same output shape as backend/src/domain/lastBus.ts ──
+def _clean_time(v):
+    v = v.strip() if isinstance(v, str) else ""
+    return v if len(v) == 4 and v.isdigit() else None
+
+
+def _later(a, b):
+    if a is None or b is None:
+        return a if b is None else b
+    order = lambda t: int(t) + 2400 if int(t) < 400 else int(t)
+    return b if order(b) > order(a) else a
+
+
+def fetch_bus_routes():
+    """All BusRoutes pages, one at a time (gentle on a Pi Zero). Kept compact: stop -> [(svc, wd, sat, sun)]."""
+    by_stop, skip = {}, 0
+    while skip <= 60000:
+        data = get_json(f"{LTA_BASE}/BusRoutes?$skip={skip}", {"AccountKey": LTA_KEY, "Accept": "application/json"},
+                        timeout=20)
+        page = data.get("value", []) if isinstance(data, dict) else []
+        for r in page:
+            if isinstance(r, dict) and r.get("ServiceNo") and r.get("BusStopCode"):
+                by_stop.setdefault(str(r["BusStopCode"]), []).append((
+                    str(r["ServiceNo"]), _clean_time(r.get("WD_LastBus")),
+                    _clean_time(r.get("SAT_LastBus")), _clean_time(r.get("SUN_LastBus"))))
+        if len(page) < 500:
+            return by_stop
+        skip += 500
+    raise ValueError("BusRoutes did not end within the page limit")
+
+
+def last_bus_by_stop(by_stop, stops):
+    out = {}
+    for stop in stops:
+        services = out[stop] = {}
+        for svc, wd, sat, sun in by_stop.get(stop, []):
+            prev = services.get(svc)
+            services[svc] = ({"wd": _later(prev["wd"], wd), "sat": _later(prev["sat"], sat),
+                              "sun": _later(prev["sun"], sun)} if prev else {"wd": wd, "sat": sat, "sun": sun})
+    return out
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -197,6 +262,19 @@ class Handler(SimpleHTTPRequestHandler):
             except (urllib.error.URLError, ValueError, TimeoutError) as err:
                 self.log_error("Weather fetch failed: %s", err)
                 return self.send_json(502, {"error": "Failed to fetch weather data"})
+        if url.path == "/api/lastbus":
+            raw = (urllib.parse.parse_qs(url.query).get("stops") or [""])[0]
+            codes = [x.strip() for x in raw.split(",")]
+            if not raw or len(codes) > 8 or not all(len(c) == 5 and c.isdigit() for c in codes):
+                return self.send_json(400, {"error": "stops must look like 16131,16009"})
+            if not LTA_KEY:
+                return self.send_json(502, {"error": "LTA_API_KEY is not set on the Pi"})
+            try:
+                by_stop = cached("lastbus:routes", LASTBUS_TTL, fetch_bus_routes)
+            except (urllib.error.URLError, ValueError, TimeoutError) as err:
+                self.log_error("BusRoutes fetch failed: %s", err)
+                return self.send_json(502, {"error": "Last bus data temporarily unavailable"})
+            return self.send_json(200, {"stops": last_bus_by_stop(by_stop, codes)})
         if url.path.startswith("/api/"):
             return self.send_json(404, {"error": "Not found"})
         return super().do_GET()
