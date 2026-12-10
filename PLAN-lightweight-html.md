@@ -240,3 +240,40 @@ chromium-browser --kiosk --noerrdialogs --disable-infobars \
 4. **Keep Road jam at all,** or drop it from the kiosk?
 5. **Same 4 stops and walk times,** or any changes?
 6. **Should the React app stay** at `/`, or should Lite replace it fully?
+
+---
+
+## Round 3: door-screen focus (checked against live LTA data, 10 Dec 2026)
+
+Purpose confirmed: a screen at the house door for anyone about to leave and take a bus. So the board stays bus-only (no Road jam or cameras on the Pi).
+
+Findings from the live site (`bus-buddy-mu.vercel.app`, 9:46 pm):
+- 5 of 6 services at Kent Ridge Ter were **timetable estimates** (LTA `Monitored=0`), shown the same as GPS-tracked buses
+- A bad weather reply rendered as "0°, 0% chance of rain"
+- 4 separate requests a minute; one stop took 4.4 s (Vercel cold start)
+- Kent Ridge Ter has 6 services; only 5 fit on screen
+- Road jam uses the travel-time fallback (all expressways score 7); LTA speed bands likely not enabled on the key
+
+Changes:
+- **Best way out** across all 4 stops in the header: plate + "Leave in 3 min" + stop, bus time and the next alternative. Tap it to jump to that stop
+- **"~" before timetable estimates**, plus "~ means no GPS" in the footer when any are shown
+- **`/api/board?stops=16131:4,…`**: one request for all stops (`api/board.ts`, route + 6 tests); also in `pi-proxy.py`. The page falls back to per-stop requests if the server is older
+- **Dense rows** when a stop has 6+ services, so all of them fit at 800×480
+- **Weather validation**: no temperature in the reply means no weather shown; the 10-minute retry keeps running
+- Tabs show each stop's walk time
+
+---
+
+## Round 4: pages, rain later, last bus, night dim (10 Dec 2026)
+
+Spec: `docs/superpowers/specs/2026-12-10-door-board-round4-design.md`. Plan: `docs/superpowers/plans/2026-12-10-door-board-round4.md`.
+
+- **Page tabs** after the 4 stop tabs: **Roads**, **Checkpoints**, **Shuttle**. The best-way-out header stays on every page. 60 s without a touch returns to the bus board, which resumes rotating. Each page fetches only while it is open; Roads and Checkpoints share one `/api/driving` response for 2 min
+- **Roads:** AYE, PIE, BKE, KJE, CTE, SLE, TPE, ECP (MCE, KPE if present). Status word, travel time each way, incident counts, and the latest breakdown or accident on a western expressway. Without live speed bands the status says "estimated"
+- **Checkpoints:** one photo each for Woodlands (2701 causeway / 2702 checkpoint) and Tuas (4703 second link / 4713 checkpoint), photo time from the file name, and the related travel time. The old camera IDs 8701/9701 don't exist in LTA's feed and were fixed in the backend and the React app
+- **Shuttle:** the condo loop as a circle with the bus position, next 3 departures and last run
+- **Rain later:** `/api/weather` adds `rainLater` (first hour ≥ 60 % before 1 am); the header says "Rain likely from 6 pm"
+- **Last bus:** new `/api/lastbus` (LTA BusRoutes, cached a day by Vercel's CDN). From 11 pm rows say "Last bus tonight", "Last bus around 11:45 pm (timetable)" or "No more buses tonight"; live arrivals always win
+- **Night dim** 11 pm–1 am by swapping colours (no filter); optional backlight cron in `PI-SETUP.md`
+- **Backend:** tries `/v4/TrafficSpeedBands` first; new jam rule from band shares; expressway codes; Vercel functions pinned to Singapore (`sin1`)
+- **Pi proxy:** `/api/lastbus` and `rainLater`; Roads and Checkpoints say they need the online server

@@ -14,6 +14,7 @@ vi.mock("../integrations/ltaClient.js", () => ({
   fetchTrafficImages: vi.fn(),
   fetchTrafficSpeedBands: vi.fn(),
   fetchEstTravelTimes: vi.fn(),
+  fetchBusRoutes: vi.fn(),
 }));
 
 vi.mock("../integrations/weatherClient.js", () => ({
@@ -62,6 +63,7 @@ const mockWeather = {
   temperatureC: 30,
   rainProbabilityPct: 20,
   ambiance: "sunny" as const,
+  rainLater: { fromHourSgt: 18, pct: 70 },
 };
 
 beforeEach(() => {
@@ -143,6 +145,55 @@ describe("GET /api/dashboard", () => {
   });
 });
 
+describe("GET /api/board", () => {
+  it("returns 400 when stops is missing", async () => {
+    const res = await request(app).get("/api/board");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when a stop code is malformed", async () => {
+    const res = await request(app).get("/api/board?stops=12345:4,abc");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for more than 8 stops", async () => {
+    const stops = Array.from({ length: 9 }, (_, i) => `1000${i}`).join(",");
+    const res = await request(app).get(`/api/board?stops=${stops}`);
+    expect(res.status).toBe(400);
+  });
+
+  it("returns every stop with its own walk time applied", async () => {
+    // Built after fake timers start so arrival times are relative to the frozen clock.
+    mockFetchBusArrivals.mockResolvedValue([makeBusArrival("151", [5, 15, 25])]);
+    const res = await request(app).get("/api/board?stops=21001:4,21002:8");
+    expect(res.status).toBe(200);
+    expect(res.body.stops).toHaveLength(2);
+    expect(res.body.stops[0].stopCode).toBe("21001");
+    // 151 arrives in 5 min: with a 4 min walk you leave in 1 min (leave); with 8 min it's gone.
+    const svc151 = (stop: { services: { serviceNo: string; status: string }[] }) =>
+      stop.services.find((s) => s.serviceNo === "151");
+    expect(svc151(res.body.stops[0])?.status).toBe("leave");
+    expect(svc151(res.body.stops[1])?.status).toBe("gone");
+  });
+
+  it("keeps working stops when one stop fails", async () => {
+    mockFetchBusArrivals.mockImplementation(async (code: string) => {
+      if (code === "22002") throw new Error("LTA down");
+      return mockBusServices;
+    });
+    const res = await request(app).get("/api/board?stops=22001:4,22002:8");
+    expect(res.status).toBe(200);
+    expect(res.body.stops[0].services).toHaveLength(2);
+    expect(res.body.stops[1]).toEqual({ stopCode: "22002", error: "Bus data temporarily unavailable" });
+  });
+
+  it("returns 502 when every stop fails", async () => {
+    mockFetchBusArrivals.mockRejectedValue(new Error("LTA down"));
+    const res = await request(app).get("/api/board?stops=23001,23002");
+    expect(res.status).toBe(502);
+  });
+});
+
 describe("GET /api/weather", () => {
   it("returns 502 when weather fetch throws", async () => {
     mockFetchWeather.mockRejectedValueOnce(new Error("Open-Meteo down"));
@@ -160,6 +211,71 @@ describe("GET /api/weather", () => {
     expect(res.body.temperatureC).toBe(30);
     expect(res.body.rainProbabilityPct).toBe(20);
     expect(res.body.ambiance).toBe("sunny");
+    expect(res.body.rainLater).toEqual({ fromHourSgt: 18, pct: 70 });
     expect(mockFetchWeather).toHaveBeenCalled();
+  });
+});
+
+const mockFetchBusRoutes = vi.mocked(
+  (await import("../integrations/ltaClient.js")).fetchBusRoutes
+);
+
+describe("GET /api/lastbus", () => {
+
+  it("returns 400 without stops", async () => {
+    const res = await request(app).get("/api/lastbus");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 for a bad stop list", async () => {
+    const res = await request(app).get("/api/lastbus?stops=123,abc");
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 502 when BusRoutes fails", async () => {
+    mockFetchBusRoutes.mockRejectedValueOnce(new Error("page 7 failed"));
+    const res = await request(app).get("/api/lastbus?stops=16131");
+    expect(res.status).toBe(502);
+    expect(res.body.error).toBe("Last bus data temporarily unavailable");
+  });
+
+  it("returns filtered last-bus times with a daily cache header", async () => {
+    mockFetchBusRoutes.mockResolvedValueOnce([
+      { ServiceNo: "201", BusStopCode: "16131", WD_LastBus: "2330", SAT_LastBus: "2330", SUN_LastBus: "-" },
+      { ServiceNo: "10", BusStopCode: "88888", WD_LastBus: "2300", SAT_LastBus: "2300", SUN_LastBus: "2300" },
+    ]);
+    const res = await request(app).get("/api/lastbus?stops=16131,16009");
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toBe(
+      "public, s-maxage=86400, stale-while-revalidate=86400"
+    );
+    expect(res.body).toEqual({
+      stops: {
+        "16131": { "201": { wd: "2330", sat: "2330", sun: null } },
+        "16009": {},
+      },
+    });
+  });
+});
+
+describe("GET /api/driving expressway coverage", () => {
+  it("labels roads missing from partial speed bands as estimates", async () => {
+    const lta = await import("../integrations/ltaClient.js");
+    vi.mocked(lta.fetchTrafficIncidents).mockResolvedValueOnce([]);
+    vi.mocked(lta.fetchTrafficImages).mockResolvedValueOnce([]);
+    vi.mocked(lta.fetchTrafficSpeedBands).mockResolvedValueOnce(
+      Array.from({ length: 6 }, (_, i) => ({
+        LinkID: String(i), RoadName: "AYER RAJAH EXPRESSWAY", RoadCategory: "1", SpeedBand: 8,
+        MinimumSpeed: "70", MaximumSpeed: "90", StartLon: "103", StartLat: "1", EndLon: "103", EndLat: "1",
+      }))
+    );
+    vi.mocked(lta.fetchEstTravelTimes).mockResolvedValueOnce([
+      { Name: "PIE", Direction: 1, FarEndPoint: "CHANGI", StartPoint: "A", EndPoint: "B", EstTime: 40 },
+    ]);
+    const res = await request(app).get("/api/driving");
+    expect(res.status).toBe(200);
+    const byCode = Object.fromEntries(res.body.expressways.map((e: { code: string }) => [e.code, e]));
+    expect(byCode.AYE.source).toBe("bands");
+    expect(byCode.PIE.source).toBe("estimate");
   });
 });

@@ -132,6 +132,12 @@ sudo systemctl enable --now bus-buddy
 | Hold a bus row for about half a second | Pins that service to the top of every stop (yellow corner on its plate). Hold again to unpin |
 | Tap ↻ | Fetches fresh times now |
 | Tap the night screen (1 am – 7 am) | Shows buses for 3 minutes |
+| Tap **Roads** | Every expressway on one page: jam status, travel time each way, incidents. Needs the online (Vercel) server |
+| Tap **Checkpoints** | Live camera photos for Woodlands and Tuas. Tap the small buttons to switch camera. Needs the online server |
+| Tap **Shuttle** | The condo shuttle loop: where it is now and the next departures |
+| Leave Roads, Checkpoints or Shuttle alone for 60 s | The board goes back to the buses by itself |
+
+From 11 pm the colours dim, and a row says **Last bus tonight** when its bus is the last one of the night.
 
 Reading a row: **Leave in 6 min, for the 10 min bus** means walk out the door in 6 minutes. If the next bus is too close to reach in time, the board aims for the one after it and says which one to skip. Greyed-out times are buses you can't make.
 
@@ -144,6 +150,25 @@ sudo crontab -e
 # add this line:
 0 4 * * * /sbin/reboot
 ```
+
+## Dim the backlight at night (optional)
+
+The board already uses darker colours from 11 pm. To also turn down the screen's backlight, find the backlight device first, because its name differs between display versions:
+
+```bash
+ls /sys/class/backlight
+# e.g. 10-0045 or rpi_backlight
+cat /sys/class/backlight/<dev>/max_brightness
+```
+
+Then add two lines to root's crontab (`sudo crontab -e`), replacing `<dev>` with the name you found:
+
+```bash
+0 23 * * * echo 40 > /sys/class/backlight/<dev>/brightness
+0 7 * * * echo 255 > /sys/class/backlight/<dev>/brightness
+```
+
+The brightness range differs by display (check `max_brightness`; some go to 31, not 255). Pick a night value you can still read from the door.
 
 ## Screen rotation (official 7" display mounted upside down)
 

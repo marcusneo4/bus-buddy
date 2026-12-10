@@ -9,6 +9,8 @@ import {
   aggregateTravelTimes,
   aggregateExpresswaysFromTravelTimes,
   prioritizeCameras,
+  expresswayCode,
+  mergeExpressways,
 } from "./driving.js";
 import type {
   LtaTrafficSpeedBand,
@@ -168,5 +170,131 @@ describe("prioritizeCameras", () => {
     }));
     const result = prioritizeCameras(images, centerLat, centerLon);
     expect(result.length).toBeLessThanOrEqual(25);
+  });
+});
+
+function seg(
+  i: number,
+  band: number,
+  over: Partial<LtaTrafficSpeedBand> = {}
+): LtaTrafficSpeedBand {
+  const kmh = [0, 5, 15, 25, 35, 45, 55, 65, 80][band];
+  return {
+    LinkID: String(i),
+    RoadName: "AYER RAJAH EXPRESSWAY",
+    RoadCategory: "A",
+    SpeedBand: band,
+    MinimumSpeed: String(kmh - 5),
+    MaximumSpeed: String(kmh + 5),
+    StartLon: "103",
+    StartLat: "1",
+    EndLon: "103",
+    EndLat: "1",
+    ...over,
+  };
+}
+
+describe("expresswayCode", () => {
+  it("maps full names case-insensitively", () => {
+    expect(expresswayCode("Ayer Rajah Expressway")).toBe("AYE");
+    expect(expresswayCode("KALLANG-PAYA LEBAR EXPRESSWAY")).toBe("KPE");
+    expect(expresswayCode("marina coastal expressway")).toBe("MCE");
+  });
+  it("accepts bare codes", () => {
+    expect(expresswayCode("PIE")).toBe("PIE");
+    expect(expresswayCode("tpe")).toBe("TPE");
+  });
+  it("returns null for other roads", () => {
+    expect(expresswayCode("KENT ROAD")).toBeNull();
+  });
+});
+
+describe("aggregateExpressways jam rule", () => {
+  it("marks jammed when 15%+ of segments are band 2 or lower", () => {
+    const bands = Array.from({ length: 10 }, (_, i) => seg(i, i < 2 ? 2 : 8));
+    const [aye] = aggregateExpressways(bands);
+    expect(aye).toMatchObject({
+      code: "AYE",
+      source: "bands",
+      status: "jammed",
+      bandShare: { le2: 0.2, le4: 0.2 },
+    });
+  });
+
+  it("marks slow when 15%+ of segments are band 4 or lower", () => {
+    const bands = Array.from({ length: 10 }, (_, i) => seg(i, i < 2 ? 4 : 8));
+    const [aye] = aggregateExpressways(bands);
+    expect(aye.status).toBe("slow");
+    expect(aye.bandShare).toEqual({ le2: 0, le4: 0.2 });
+  });
+
+  it("marks clear when every segment is band 8", () => {
+    const bands = Array.from({ length: 10 }, (_, i) => seg(i, 8));
+    expect(aggregateExpressways(bands)[0].status).toBe("clear");
+  });
+
+  it("accepts numeric RoadCategory 1 as expressway", () => {
+    const bands = [seg(1, 8, { RoadCategory: "1", RoadName: "PAN ISLAND EXPRESSWAY" })];
+    const result = aggregateExpressways(bands);
+    expect(result).toHaveLength(1);
+    expect(result[0].code).toBe("PIE");
+  });
+});
+
+describe("aggregateExpresswaysFromTravelTimes source", () => {
+  it("marks results as estimates with no band share", () => {
+    const times: LtaEstTravelTime[] = [
+      { Name: "AYE", Direction: 1, FarEndPoint: "X", StartPoint: "A", EndPoint: "B", EstTime: 20 },
+    ];
+    const [aye] = aggregateExpresswaysFromTravelTimes(times);
+    expect(aye).toMatchObject({ code: "AYE", source: "estimate", bandShare: null });
+  });
+});
+
+describe("prioritizeCameras checkpoints", () => {
+  it("puts the Woodlands and Tuas checkpoint cameras first regardless of distance", () => {
+    const near = Array.from({ length: 30 }, (_, i) => ({
+      CameraID: String(5000 + i),
+      Latitude: 1.2966,
+      Longitude: 103.7764,
+      ImageLink: "x",
+    }));
+    const far = ["2701", "2702", "4703", "4713"].map((id) => ({
+      CameraID: id,
+      Latitude: 1.45,
+      Longitude: 103.6,
+      ImageLink: "x",
+    }));
+    const result = prioritizeCameras([...near, ...far], 1.2966, 103.7764);
+    expect(result.slice(0, 4).map((c) => c.CameraID).sort()).toEqual([
+      "2701", "2702", "4703", "4713",
+    ]);
+  });
+});
+
+describe("mergeExpressways (partial speed-band coverage)", () => {
+  const times: LtaEstTravelTime[] = [
+    { Name: "AYE", Direction: 1, FarEndPoint: "X", StartPoint: "A", EndPoint: "B", EstTime: 20 },
+    { Name: "PIE", Direction: 1, FarEndPoint: "X", StartPoint: "A", EndPoint: "B", EstTime: 40 },
+  ];
+
+  it("uses the estimate for a road with too few band segments", () => {
+    const bands = [seg(1, 8), seg(2, 8)]; // 2 AYE segments only
+    const merged = mergeExpressways(aggregateExpressways(bands), aggregateExpresswaysFromTravelTimes(times));
+    const aye = merged.find((e) => e.code === "AYE")!;
+    expect(aye.source).toBe("estimate");
+    expect(merged.find((e) => e.code === "PIE")!.source).toBe("estimate");
+  });
+
+  it("keeps band results for well-covered roads and estimates for the rest", () => {
+    const bands = Array.from({ length: 10 }, (_, i) => seg(i, i < 2 ? 2 : 8));
+    const merged = mergeExpressways(aggregateExpressways(bands), aggregateExpresswaysFromTravelTimes(times));
+    expect(merged.find((e) => e.code === "AYE")).toMatchObject({ source: "bands", status: "jammed" });
+    expect(merged.find((e) => e.code === "PIE")).toMatchObject({ source: "estimate" });
+  });
+
+  it("returns estimates when there are no bands at all", () => {
+    const merged = mergeExpressways([], aggregateExpresswaysFromTravelTimes(times));
+    expect(merged.map((e) => e.source)).toEqual(["estimate", "estimate"]);
   });
 });

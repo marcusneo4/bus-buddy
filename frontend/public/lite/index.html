@@ -61,17 +61,29 @@
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
   :focus-visible { outline: 3px solid var(--lane); outline-offset: 2px; }
 
-  /* ── Header: where you are, what time it is, whether you need an umbrella ── */
+  /* ── Header: the one answer someone at the door needs: which bus, and when to leave ── */
   .top {
-    display: flex; align-items: flex-end; justify-content: space-between; gap: 16px;
-    padding: 8px 18px 6px; flex: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 6px 18px 6px 12px; flex: none;
   }
-  .where { min-width: 0; }
-  #stopName {
-    font: 800 38px/1 var(--display); letter-spacing: -.005em;
+  .hero {
+    display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left;
+    border-left: 6px solid transparent; padding: 2px 0 2px 10px; border-radius: 2px;
+  }
+  .hero.go   { border-left-color: var(--lane); }
+  .hero.stay { border-left-color: var(--verge); }
+  .hero .plate { font-size: 40px; min-width: 88px; }
+  .hero .plate:empty { display: none; }
+  .heroText { min-width: 0; }
+  #heroSay {
+    display: block; font: 800 40px/1 var(--display); letter-spacing: -.005em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  #stopMeta { color: var(--haze); font-size: 15px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero.go #heroSay { color: var(--lane); }
+  .hero.stay #heroSay { color: var(--verge); }
+  #heroSub { display: block; color: var(--haze); font-size: 16px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #heroSub b { color: var(--chalk); font-weight: 700; }
+  .hero:active { opacity: .75; }
   .now { display: flex; align-items: flex-end; gap: 18px; flex: none; text-align: right; }
   #weather { display: flex; align-items: center; gap: 8px; color: var(--haze); font-size: 15px; line-height: 1.15; }
   #weather svg { width: 30px; height: 30px; flex: none; color: var(--haze); }
@@ -84,10 +96,12 @@
         that fills while the board is auto-rotating ── */
   .tabs { display: flex; background: var(--kerb); flex: none; padding: 0 8px; }
   .tab {
-    position: relative; flex: 1; min-height: 46px; padding: 8px 6px 10px;
-    font-size: 16px; font-weight: 700; color: var(--haze);
+    position: relative; flex: 1; min-height: 46px; padding: 5px 6px 8px;
+    font-size: 16px; font-weight: 700; line-height: 1.15; color: var(--haze);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  .tab small { display: block; font-size: 12px; font-weight: 500; color: var(--dusk); }
+  .tab[aria-selected="true"] small { color: var(--haze); }
   .tab[aria-selected="true"] { color: var(--chalk); }
   .tab::after {
     content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 4px;
@@ -98,9 +112,13 @@
   .tab.rotating::after { animation: fill var(--rotate-ms) linear forwards; }
   @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   .tab .off { color: var(--signal); font-weight: 500; }
+  /* Page tabs (Roads, Checkpoints, Shuttle): narrower, set apart by a divider */
+  .tabsep { flex: none; width: 1px; margin: 9px 6px; background: var(--seam); }
+  .tab.pg { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; }
 
   /* ── Departures ── */
-  main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  main, .page { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  [hidden] { display: none !important; }
   .row {
     display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 16px;
     min-height: 61px; padding: 5px 18px 5px 14px;
@@ -147,9 +165,81 @@
   .t.target b { color: var(--chalk); }
   .t.missed { opacity: .38; }
 
+  /* Busy stops (6+ services): tighten rows so all of them fit on the 7" screen. */
+  main.dense .row { min-height: 48px; padding-top: 1px; padding-bottom: 1px; }
+  main.dense .say span { font-size: 14px; }
+  main.dense .t .meta { margin-top: 1px; }
+  main.dense .plate { font-size: 34px; }
+  main.dense .say b { font-size: 24px; }
+  main.dense .t b { font-size: 28px; }
+
   .note { padding: 44px 28px 44px 24px; max-width: 34em; border-left: 6px solid var(--seam); margin: 18px 0 0; }
   .note b { display: block; font: 700 32px/1.1 var(--display); margin-bottom: 8px; }
   .note span { color: var(--haze); font-size: 18px; }
+
+  /* ── Roads page: one row per expressway, numbers and words only ── */
+  .roads { display: flex; flex-direction: column; min-height: 100%; }
+  .road {
+    display: grid; grid-template-columns: 74px 124px minmax(0, 1fr) minmax(0, 1fr) 150px; align-items: center; gap: 10px;
+    min-height: 34px; padding: 1px 18px 1px 14px; border-bottom: 1px solid var(--seam);
+  }
+  .badge {
+    justify-self: start; min-width: 62px; padding: 1px 8px 0; border-radius: 4px; text-align: center;
+    background: linear-gradient(180deg, #ffffff 0%, var(--plate) 55%, #e6eae5 100%); color: #15202a;
+    font: 800 23px/1.15 var(--display); letter-spacing: .01em;
+    box-shadow: inset 0 0 0 1.5px var(--plate-edge), 0 1px 0 rgba(0,0,0,.28);
+  }
+  .road .st { font: 700 22px/1 var(--display); white-space: nowrap; }
+  .road .st small { font: 500 13px var(--text); color: var(--dusk); margin-left: 3px; }
+  .st.clear { color: var(--verge); } .st.slow { color: var(--lane); } .st.jammed { color: var(--signal); }
+  /* Estimated (no live speed bands): never a confident coloured status */
+  .road .st.est { color: var(--haze); font-weight: 700; }
+  .road .st.est small { font-size: 15px; color: var(--haze); margin-left: 4px; }
+  /* 9–10 roads: tighter rows so all of them fit at 800×480 */
+  .roads.dense .road { min-height: 27px; padding-top: 0; padding-bottom: 0; }
+  .roads.dense .badge { font-size: 19px; line-height: 1.1; }
+  .roads.dense .road .st { font-size: 19px; }
+  .roads.dense .dir b { font-size: 18px; }
+  .roads.dense .roadNote { padding-top: 3px; padding-bottom: 3px; }
+  .dir { color: var(--haze); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dir b { font: 700 21px/1 var(--display); color: var(--chalk); margin-left: 4px; }
+  .chip { justify-self: end; max-width: 100%; font-size: 13px; font-weight: 700; color: var(--lane); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roadNote { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; padding: 5px 18px 5px 20px; color: var(--haze); font-size: 15px; }
+  .roadNote span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .roadNote b { color: var(--chalk); }
+
+  /* ── Checkpoints page: one live photo per checkpoint ── */
+  .cams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 6px 14px 4px; }
+  .cam h2 { font: 700 24px/1 var(--display); margin-left: 2px; }
+  .shot { position: relative; aspect-ratio: 16 / 9; background: #0f171f; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .shot p { padding: 0 18px; text-align: center; color: var(--haze); font-size: 16px; }
+  .camBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .seg { display: flex; gap: 4px; }
+  .seg button { min-height: 34px; padding: 3px 12px; border-radius: 5px; background: var(--kerb); color: var(--haze); font-size: 15px; font-weight: 700; }
+  .seg button[aria-pressed="true"] { background: var(--plate); color: var(--asphalt); }
+  .camMeta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 5px 2px 0; color: var(--haze); font-size: 14px; white-space: nowrap; }
+  .camTrip { overflow: hidden; text-overflow: ellipsis; }
+  .camTrip b { color: var(--chalk); font: 700 19px/1 var(--display); }
+
+  /* ── Shuttle page: the condo loop as a circle ── */
+  .loop { display: flex; align-items: center; gap: 10px; height: 100%; min-height: 300px; padding: 4px 22px 4px 8px; }
+  .loop svg { flex: none; width: 380px; height: 300px; }
+  .loop .ring { fill: none; stroke: var(--seam); stroke-width: 10; }
+  .loop .stopDot { fill: var(--asphalt); stroke: var(--plate); stroke-width: 3; }
+  .loop .home { fill: var(--plate); }
+  .loop text { fill: var(--haze); font: 500 14px var(--text); }
+  .loop text.big { fill: var(--chalk); font: 700 17px var(--display); }
+  #shuttleBus circle { fill: var(--lane); stroke: var(--asphalt); stroke-width: 3; }
+  #shuttleBus.parked circle { fill: var(--haze); }
+  .loopInfo { min-width: 0; }
+  .loopInfo .phase { color: var(--haze); font-size: 15px; text-transform: uppercase; letter-spacing: .06em; }
+  .loopInfo h2 { font: 800 38px/1.02 var(--display); margin: 4px 0 14px; }
+  .loopInfo h2.moving { color: var(--lane); }
+  .loopInfo ul { list-style: none; display: flex; gap: 8px; margin: 6px 0 14px; flex-wrap: wrap; }
+  .loopInfo li { padding: 4px 10px; border-radius: 5px; background: var(--kerb); font: 700 22px/1.1 var(--display); }
+  .loopInfo p { color: var(--haze); font-size: 16px; }
+  .loopInfo p b { color: var(--chalk); }
 
   /* ── Footer: condo shuttle + data freshness ── */
   .foot {
@@ -176,6 +266,17 @@
   }
   #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+  /* ── Night dim, 11 pm–1 am: swap the palette, no filter or overlay (cheap on the Pi) ── */
+  body.night {
+    --chalk: #80878e; --haze: #56616c; --dusk: #46525e; --seam: #263544;
+    --plate: #9aa3a6; --plate-edge: #7f888b;
+    --lane: #a8862e; --verge: #568e70; --signal: #a65f56;
+  }
+  body.night .plate, body.night .badge { background: var(--plate); color: #18222c; }
+  body.night .row.go { background: none; }
+  .say span.lastb { color: var(--lane); font-weight: 700; }
+  .row.none .say span.lastb { color: var(--dusk); }
+
   /* ── Night: real black, dim clock, no polling ── */
   #sleep {
     position: fixed; inset: 0; background: #000; color: #5d6b78; display: none;
@@ -193,15 +294,28 @@
 
   /* Phones (for checking from bed): stack the times under the instruction. */
   @media (max-width: 600px) {
-    #stopName { font-size: 28px; }
+    .top { flex-wrap: wrap; }
+    .hero { flex: 1 1 100%; order: 2; }
+    .hero .plate { font-size: 34px; min-width: 72px; }
+    #heroSay { font-size: 30px; }
+    #heroSub { white-space: normal; }
+    .now { margin-left: auto; }
     #clock { font-size: 32px; }
     #weather span { display: none; }
-    .tab { font-size: 14px; }
+    .tabs { overflow-x: auto; }
+    .tab { font-size: 14px; flex: 1 0 auto; }
     .row { grid-template-columns: 76px minmax(0, 1fr); gap: 4px 12px; }
     .plate { font-size: 32px; min-width: 70px; }
     .times { grid-column: 2; }
     .t { width: auto; min-width: 64px; text-align: left; }
     .t .meta { justify-content: flex-start; }
+    .road { grid-template-columns: 62px minmax(0, 1fr) minmax(0, auto); gap: 2px 10px; padding: 5px 12px; }
+    .road .dir { grid-column: 2 / 4; }
+    .road .chip { grid-row: 1; grid-column: 3; }
+    .badge { min-width: 54px; font-size: 20px; }
+    .cams { grid-template-columns: 1fr; }
+    .loop { flex-direction: column; height: auto; padding: 8px 14px 14px; }
+    .loop svg { width: 100%; max-width: 380px; height: auto; }
     .foot { flex-wrap: wrap; row-gap: 0; padding-top: 6px; padding-bottom: 6px; }
     #shuttle { white-space: normal; flex-basis: 100%; }
     .fresh { margin-left: auto; }
@@ -219,19 +333,22 @@
 </svg>
 
 <header class="top">
-  <div class="where">
-    <h1 id="stopName">Bus Buddy</h1>
-    <p id="stopMeta">Loading bus times</p>
-  </div>
+  <button class="hero" id="hero" type="button" aria-live="polite">
+    <span class="plate" id="heroPlate"></span>
+    <span class="heroText"><b id="heroSay">Getting bus times</b><span id="heroSub">This takes a second or two.</span></span>
+  </button>
   <div class="now">
     <p id="weather" aria-live="polite"></p>
     <p id="clock">--:--</p>
   </div>
 </header>
 
-<nav class="tabs" id="tabs" role="tablist" aria-label="Bus stops"></nav>
+<nav class="tabs" id="tabs" role="tablist" aria-label="Bus stops and pages"></nav>
 
 <main id="list" aria-live="polite"></main>
+<section class="page" data-page="roads" id="roads" hidden></section>
+<section class="page" data-page="checkpoints" id="checkpoints" hidden></section>
+<section class="page" data-page="shuttle" id="shuttlePage" hidden></section>
 
 <footer class="foot">
   <p id="shuttle"></p>
@@ -275,7 +392,19 @@
       { code: "17019", label: "Varsity Pk",         short: "Varsity Pk",  walk: 8 },
       { code: "17011", label: "Opp Varsity Pk",     short: "Opp Varsity", walk: 8 }
     ],
-    shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20 }
+    shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20 },
+    // Extra pages after the stop tabs. The bus board is always home.
+    pages: [
+      { id: "roads", label: "Roads", sub: "Expressways" },
+      { id: "checkpoints", label: "Checkpoints", sub: "Woodlands, Tuas" },
+      { id: "shuttle", label: "Shuttle", sub: "Condo loop" }
+    ],
+    lastBusFromHour: 23,       // last-bus warnings from 11 pm
+    lastBusMs: 24 * 3600000,   // timetable of last buses: once a day
+    lastBusRetryMs: 30 * 60000,
+    nightDim: [23, 1],         // 11 pm–1 am: dimmer colours
+    idleReturnMs: 60000,       // on another page, 60 s without a touch returns to the buses
+    drivingMemoMs: 2 * 60000   // Roads and Checkpoints share one /api/driving fetch for 2 min
   };
   var SGT_OFFSET_MS = 8 * 3600000;   // Singapore has no daylight saving
   var STORE = "busBuddyLite_v2";
@@ -289,13 +418,15 @@
     lastSuccess: 0, nextPollAt: 0, inFlight: false, retried: false,
     weather: null, weatherAt: 0,
     asleep: false, wakeUntil: 0,
-    rotatePausedUntil: 0, rotateAt: 0
+    rotatePausedUntil: 0, rotateAt: 0,
+    page: "bus", idleAt: Date.now(),
+    lastBus: null
   };
   var pollTimer = null, weatherTimer = null;
 
   function $(id) { return document.getElementById(id); }
   var els = {
-    tabs: $("tabs"), list: $("list"), stopName: $("stopName"), stopMeta: $("stopMeta"),
+    tabs: $("tabs"), list: $("list"), hero: $("hero"), heroPlate: $("heroPlate"), heroSay: $("heroSay"), heroSub: $("heroSub"),
     clock: $("clock"), weather: $("weather"), shuttle: $("shuttle"), updated: $("updated"),
     refresh: $("refresh"), toast: $("toast"), sleep: $("sleep"), sleepClock: $("sleepClock")
   };
@@ -332,6 +463,48 @@
   }
   function clockText(now) { var t = sgt(now); return hhmm(t.h, t.m).replace(/ (am|pm)$/, ""); }
   function isSleepHour(now) { var h = sgt(now).h; return h >= CONFIG.sleepFromHour && h < CONFIG.sleepToHour; }
+  function isNightDim(now) { var h = sgt(now).h; return h >= CONFIG.nightDim[0] || h < CONFIG.nightDim[1]; }
+  function hourText(h) { return h === 0 ? "midnight" : h === 12 ? "noon" : (h % 12 || 12) + (h < 12 ? " am" : " pm"); }
+
+  // ── Last bus (LTA BusRoutes timetable via /api/lastbus) ────────────────────
+  // A bus service day runs 04:00–03:59 SGT, so 00:30 on Saturday still uses Friday's
+  // weekday timetable, and a "0030" last bus belongs after midnight of that day.
+  var DAY_MS = 86400000, SERVICE_DAY_START_MS = 4 * 3600000;
+  function serviceDayStart(now) {   // absolute ms of SGT midnight that starts this service day
+    return Math.floor((now + SGT_OFFSET_MS - SERVICE_DAY_START_MS) / DAY_MS) * DAY_MS - SGT_OFFSET_MS;
+  }
+  function serviceDay(now) {
+    var dow = new Date(now + SGT_OFFSET_MS - SERVICE_DAY_START_MS).getUTCDay();
+    return dow === 6 ? "sat" : dow === 0 ? "sun" : "wd";
+  }
+  function lastBusFor(stopCode, serviceNo, now) {
+    var stops = state.lastBus && state.lastBus.stops;
+    var svc = stops && stops[stopCode] && stops[stopCode][serviceNo];
+    var t = svc && svc[serviceDay(now)];
+    if (typeof t !== "string" || !/^\d{4}$/.test(t)) return null;
+    var mins = (+t.slice(0, 2)) * 60 + (+t.slice(2));
+    if (mins < 4 * 60) mins += 24 * 60;
+    return serviceDayStart(now) + mins * 60000;
+  }
+  function inLastBusHours(now) { var h = sgt(now).h; return h >= CONFIG.lastBusFromHour || h < 4; }
+  // The live feed wins: an arrival is "the last one" when it is the service's final arrival in
+  // the feed and within 10 min of the timetabled last bus, either side.
+  function isMatchedLast(stopCode, svc, i, now) {
+    if (!inLastBusHours(now) || i < 0 || i !== svc.arrivals.length - 1) return false;
+    var lb = lastBusFor(stopCode, svc.no, now), at = Date.parse(svc.arrivals[i].at);
+    return lb !== null && isFinite(at) && Math.abs(at - lb) <= 10 * 60000;
+  }
+  function timeText(ms) { var t = sgt(ms); return hhmm(t.h, t.m); }
+  // Replaces a row's sub-line late at night, or returns null to keep the normal one.
+  function lastBusNote(stopCode, svc, ti, now) {
+    if (!inLastBusHours(now)) return null;
+    var lb = lastBusFor(stopCode, svc.no, now);
+    if (lb === null) return null;   // no timetable for this service: no guessing
+    if (isMatchedLast(stopCode, svc, ti, now)) return { text: "Last bus tonight, ~" + timeText(Date.parse(svc.arrivals[ti].at)) };
+    if (!svc.arrivals.length && now - lb > 10 * 60000) return { text: "No more buses tonight", gone: true };
+    if (lb - now <= 30 * 60000 && lb - now >= -10 * 60000) return { text: "Last bus around " + timeText(lb) + " (timetable)" };
+    return null;
+  }
 
   // ── Bus logic (same rules as backend computeStatus, but aimed at the next catchable bus) ──
   function minutesUntil(iso, now) { var ms = Date.parse(iso); return isFinite(ms) ? (ms - now) / 60000 : null; }
@@ -348,10 +521,12 @@
     return -1;
   }
   function wholeMinutes(iso, now) { var m = minutesUntil(iso, now); return m === null ? null : Math.floor(m); }
-  function instruction(status, iso, walkMin, now, skipped) {
+  // "~" marks a timetable estimate: LTA has no GPS fix on that bus, so it may run late or not at all.
+  function minText(m, live) { return m <= 0 ? "Arr" : (live ? "" : "~") + m; }
+  function instruction(status, iso, walkMin, now, skipped, live) {
     if (!status) return { say: "Not running", sub: "No buses from this stop right now" };
     var bus = wholeMinutes(iso, now);
-    var busTxt = bus <= 0 ? "arriving bus" : bus + " min bus";
+    var busTxt = bus <= 0 ? "arriving bus" : (live === false ? "~" : "") + bus + " min bus";
     var leave = Math.floor(minutesUntil(iso, now) - walkMin);
     var skip = skipped === null ? "" : ", skip the " + (skipped <= 0 ? "arriving" : skipped + " min") + " one";
     if (status === "go")   return { say: leave <= 0 ? "Leave now" : "Leave in " + leave + " min", sub: "for the " + busTxt + skip };
@@ -360,6 +535,51 @@
   }
   function crowdWord(c) { return c === "seats" ? "seats" : c === "standing" ? "standing" : c === "full" ? "full" : ""; }
   function typeWord(t) { return t === "double" ? "double" : t === "bendy" ? "bendy" : t === "single" ? "single" : ""; }
+
+  // ── Best way out: the soonest bus anyone can still walk to, across every stop ──
+  function departures(now) {
+    var list = [];
+    CONFIG.stops.forEach(function (stop) {
+      var entry = state.data[stop.code];
+      if (!entry) return;
+      entry.services.forEach(function (svc) {
+        var i = targetIndex(svc.arrivals, stop.walk, now);
+        if (i < 0) return;
+        var a = svc.arrivals[i], m = minutesUntil(a.at, now);
+        list.push({ no: svc.no, stop: stop, bus: m, leave: m - stop.walk, live: a.live, last: isMatchedLast(stop.code, svc, i, now) });
+      });
+    });
+    return list.sort(function (x, y) { return x.leave - y.leave || x.bus - y.bus; });
+  }
+  function heroContent(now) {
+    var all = departures(now), best = all[0];
+    if (!best) {
+      var anyData = CONFIG.stops.some(function (s) { return state.data[s.code]; });
+      if (anyData) return { cls: "", plate: "", say: "No bus to catch right now", sub: "None of the 4 stops has a bus you can reach in time." };
+      var code = CONFIG.stops.map(function (s) { return state.errors[s.code]; }).filter(Boolean)[0];
+      var e = code ? ERR[code] || ERR.server : { say: "Getting bus times", sub: "This takes a second or two." };
+      return { cls: "", plate: "", say: e.say, sub: e.sub };
+    }
+    var leave = Math.floor(best.leave), bus = Math.floor(best.bus);
+    var say = leave <= 0 ? "Leave now" : "Leave in " + leave + " min";
+    var due = bus <= 0 ? "bus arriving" : "bus in " + (best.live ? "" : "~") + bus + " min";
+    var sub = "<b>" + esc(best.stop.label) + "</b>, " + due + (best.last ? ", this is the last " + esc(best.no) + " tonight" : "");
+    var next = all.filter(function (d) { return d.no !== best.no || d.stop !== best.stop; })[0];
+    if (next) {
+      var nl = Math.floor(next.leave);
+      sub += ". Or " + esc(next.no) + " from " + esc(next.stop.short) + (nl <= 0 ? ", leave now" : ", leave in " + nl + " min");
+    }
+    return { cls: best.leave <= CONFIG.goWindowMin ? "go" : "stay", plate: best.no, say: say, sub: sub, stop: best.stop.code };
+  }
+  var heroLast = {};
+  function renderHero(now) {
+    var h = heroContent(now);
+    if (heroLast.cls !== h.cls) els.hero.className = "hero " + h.cls;
+    if (heroLast.plate !== h.plate) els.heroPlate.textContent = h.plate;
+    if (heroLast.say !== h.say) els.heroSay.textContent = h.say;
+    if (heroLast.sub !== h.sub) els.heroSub.innerHTML = h.sub;
+    heroLast = h;
+  }
 
   // ── Condo shuttle (fixed timetable from the old Shuttle mode) ──────────────
   // Leaves Varsity Park every 30 min from 6:00 am; last run 7:30 pm; loop takes 20 min.
@@ -386,7 +606,7 @@
     return fetch(url, { signal: ctrl ? ctrl.signal : undefined, cache: "no-store" })
       .then(function (res) {
         if (!res.ok) {
-          var e = new Error(res.status === 502 || res.status === 503 ? "lta" : res.status === 400 ? "stop" : "server");
+          var e = new Error(res.status === 502 || res.status === 503 ? "lta" : res.status === 400 ? "stop" : res.status === 404 ? "missing" : "server");
           throw e;
         }
         return res.json();
@@ -403,17 +623,47 @@
 
   function fetchStop(stop) {
     return getJson(CONFIG.apiBase + "/dashboard?stopCode=" + encodeURIComponent(stop.code) + "&walkTimeMin=" + stop.walk)
-      .then(function (json) {
-        var services = json && Array.isArray(json.services) ? json.services : [];
-        return services.map(function (s) {
-          var arr = Array.isArray(s.arrivals) ? s.arrivals : [];
-          return {
-            no: String(s.serviceNo || "?"),
-            arrivals: arr.filter(function (a) { return a && typeof a.estimatedArrival === "string"; }).slice(0, 3)
-              .map(function (a) { return { at: a.estimatedArrival, crowd: a.crowdLevel || "unknown", type: a.busType || "unknown", live: !!a.isMonitored }; })
-          };
-        });
+      .then(function (json) { return normalizeServices(json && json.services); });
+  }
+
+  function normalizeServices(services) {
+    return (Array.isArray(services) ? services : []).map(function (s) {
+      var arr = Array.isArray(s.arrivals) ? s.arrivals : [];
+      return {
+        no: String(s.serviceNo || "?"),
+        arrivals: arr.filter(function (a) { return a && typeof a.estimatedArrival === "string"; }).slice(0, 3)
+          .map(function (a) { return { at: a.estimatedArrival, crowd: a.crowdLevel || "unknown", type: a.busType || "unknown", live: !!a.isMonitored }; })
+      };
+    });
+  }
+  function storeStop(code, services) { state.data[code] = { services: services }; delete state.errors[code]; return true; }
+
+  // One request for all stops (/api/board). Falls back to one request per stop if the
+  // server is older and doesn't have /api/board yet.
+  var boardSupported = true;
+  function fetchAllStops() {
+    var perStop = function () {
+      return Promise.all(CONFIG.stops.map(function (stop) {
+        return fetchStop(stop).then(function (services) { return storeStop(stop.code, services); },
+          function (err) { state.errors[stop.code] = err.message; return false; });
+      }));
+    };
+    if (!boardSupported) return perStop();
+    var q = CONFIG.stops.map(function (s) { return s.code + ":" + s.walk; }).join(",");
+    return getJson(CONFIG.apiBase + "/board?stops=" + encodeURIComponent(q)).then(function (json) {
+      var byCode = {};
+      (json && Array.isArray(json.stops) ? json.stops : []).forEach(function (st) { if (st && st.stopCode) byCode[st.stopCode] = st; });
+      return CONFIG.stops.map(function (stop) {
+        var st = byCode[stop.code];
+        if (st && Array.isArray(st.services)) return storeStop(stop.code, normalizeServices(st.services));
+        state.errors[stop.code] = "lta";
+        return false;
       });
+    }, function (err) {
+      if (err.message === "missing") { boardSupported = false; return perStop(); }
+      CONFIG.stops.forEach(function (stop) { state.errors[stop.code] = err.message; });
+      return CONFIG.stops.map(function () { return false; });
+    });
   }
 
   function pollAll() {
@@ -421,13 +671,7 @@
     state.inFlight = true;
     els.refresh.setAttribute("aria-busy", "true");
     clearTimeout(pollTimer);
-    Promise.all(CONFIG.stops.map(function (stop) {
-      return fetchStop(stop).then(function (services) {
-        state.data[stop.code] = { services: services };
-        delete state.errors[stop.code];
-        return true;
-      }, function (err) { state.errors[stop.code] = err.message; return false; });
-    })).then(function (results) {
+    fetchAllStops().then(function (results) {
       var ok = results.indexOf(true) !== -1;
       if (ok) state.lastSuccess = Date.now();
       var delay = ok || state.retried ? CONFIG.pollMs : CONFIG.retryMs;
@@ -448,16 +692,33 @@
     clearTimeout(weatherTimer);
     if (state.asleep) return;
     getJson(CONFIG.apiBase + "/weather").then(function (w) {
+      var t = w && w.temperatureC;
+      if (typeof t !== "number" || !isFinite(t) || t < 10 || t > 45) throw new Error("bad weather");
       state.weather = {
         temp: Math.round(Number(w.temperatureC) || 0),
         rain: Math.max(0, Math.min(100, Math.round(Number(w.rainProbabilityPct) || 0))),
         wet: w.ambiance === "rain",
-        amb: w.ambiance
+        amb: w.ambiance,
+        later: w.rainLater && isFinite(w.rainLater.fromHourSgt) && w.rainLater.fromHourSgt >= 0 && w.rainLater.fromHourSgt < 24
+          ? { hour: Math.floor(w.rainLater.fromHourSgt), pct: Math.round(Number(w.rainLater.pct) || 0) } : null
       };
       state.weatherAt = Date.now();
       renderWeather();
-    }, function () { /* keep the last reading; header simply goes quiet if never loaded */ })
+    }).catch(function () { /* keep the last good reading; header stays quiet if there never was one */ })
       .then(function () { weatherTimer = setTimeout(pollWeather, CONFIG.weatherMs); });
+  }
+
+  var lastBusTimer = null;
+  function pollLastBus() {
+    clearTimeout(lastBusTimer);
+    var q = CONFIG.stops.map(function (s) { return s.code; }).join(",");
+    getJson(CONFIG.apiBase + "/lastbus?stops=" + encodeURIComponent(q)).then(function (json) {
+      if (!json || typeof json.stops !== "object" || !json.stops) throw new Error("bad lastbus");
+      state.lastBus = json;
+      lastBusTimer = setTimeout(pollLastBus, CONFIG.lastBusMs);
+    }).catch(function () {   // no warnings without data; try again later
+      lastBusTimer = setTimeout(pollLastBus, CONFIG.lastBusRetryMs);
+    });
   }
 
   // ── Rendering ──────────────────────────────────────────────────────────────
@@ -468,27 +729,29 @@
     CONFIG.stops.forEach(function (s) {
       var on = s.code === state.active;
       var off = state.errors[s.code] && !state.data[s.code] ? ' <span class="off">offline</span>' : "";
-      html += '<button class="tab" role="tab" aria-selected="' + on + '" data-code="' + s.code + '" title="' +
-              esc(s.label) + '">' + esc(s.short) + off + "</button>";
+      html += '<button class="tab" role="tab" aria-selected="' + (on && state.page === "bus") + '" data-code="' + s.code + '" title="' +
+              esc(s.label) + '">' + esc(s.short) + off + "<small>" + s.walk + " min walk</small></button>";
+    });
+    html += '<span class="tabsep" aria-hidden="true"></span>';
+    CONFIG.pages.forEach(function (p) {
+      html += '<button class="tab pg" role="tab" aria-selected="' + (state.page === p.id) + '" data-page="' + p.id + '">' +
+              esc(p.label) + "<small>" + esc(p.sub) + "</small></button>";
     });
     els.tabs.innerHTML = html;
     restartRotateBar();
-  }
-
-  function renderHeader() {
-    var s = stopByCode(state.active);
-    els.stopName.textContent = s.label;
-    els.stopMeta.textContent = s.walk + " min walk from the door, stop " + s.code;
   }
 
   function renderWeather() {
     var w = state.weather;
     if (!w) { els.weather.innerHTML = ""; return; }
     var umbrella = w.wet || w.rain >= 50;
-    els.weather.className = umbrella ? "wet" : "";
-    var icon = w.wet ? "rain" : w.amb === "sunny" ? "sunny" : "cloudy";
+    // Rain later: only while that hour is still ahead (the reading can be up to 10 min old).
+    var ahead = w.later ? (w.later.hour - sgt(Date.now()).h + 24) % 24 : 0;
+    var later = !umbrella && w.later && ahead >= 1 && ahead <= 13;
+    els.weather.className = umbrella || later ? "wet" : "";
+    var icon = w.wet || later ? "rain" : w.amb === "sunny" ? "sunny" : "cloudy";
     els.weather.innerHTML = '<svg aria-hidden="true"><use href="#wx-' + icon + '"/></svg><div><b>' + w.temp + "°</b><span>" +
-      (umbrella ? "Take an umbrella, " + w.rain + "% rain" : w.rain + "% chance of rain") + "</span></div>";
+      (umbrella ? "Take an umbrella, " + w.rain + "% rain" : later ? "Rain likely from " + hourText(w.later.hour) : w.rain + "% chance of rain") + "</span></div>";
   }
 
   function sortKey(svc, walk, now) {
@@ -507,9 +770,10 @@
   }
 
   function renderList() {
-    renderHeader();
     var code = state.active, entry = state.data[code], err = state.errors[code];
     rowRefs = [];
+    els.list.className = entry && entry.services.length > 5 ? "dense" : "";
+    state.hasEstimates = !!entry && entry.services.some(function (s) { return s.arrivals.some(function (a) { return !a.live; }); });
     if (!entry) {
       var e = err ? ERR[err] || ERR.server : { say: "Getting bus times", sub: "This takes a second or two." };
       els.list.innerHTML = '<div class="note"><b>' + e.say + "</b><span>" + e.sub + "</span></div>";
@@ -558,12 +822,19 @@
       var status = target ? statusFor(target.at, walk, now) : null;
       var cls = "row " + (status || "none");
       if (ref.last.cls !== cls) { ref.row.className = cls; ref.last.cls = cls; }
-      var msg = instruction(status, target && target.at, walk, now, ti > 0 ? wholeMinutes(arr[ti - 1].at, now) : null);
+      var msg = instruction(status, target && target.at, walk, now, ti > 0 ? wholeMinutes(arr[ti - 1].at, now) : null, target && target.live);
+      var note = lastBusNote(state.active, ref.svc, ti, now);
+      if (note) {
+        msg.sub = note.text;
+        if (note.gone) { msg.say = "Done for tonight"; }
+      }
+      var subCls = note ? "lastb" : "";
+      if (ref.last.subCls !== subCls) { ref.sub.className = subCls; ref.last.subCls = subCls; }
       put(ref, "say", ref.say, msg.say);
       put(ref, "sub", ref.sub, msg.sub);
       ref.times.forEach(function (cell, i) {
         var m = wholeMinutes(arr[i].at, now);
-        put(ref, "t" + i, cell.firstChild, m === null ? "–" : m <= 0 ? "Arr" : m + "<small>min</small>", true);
+        put(ref, "t" + i, cell.firstChild, m === null ? "–" : m <= 0 ? "Arr" : minText(m, arr[i].live) + "<small>min</small>", true);
         var c = "t" + (i === ti ? " target" : (ti === -1 || i < ti) ? " missed" : "");
         if (ref.last["c" + i] !== c) { cell.className = c; ref.last["c" + i] = c; }
       });
@@ -577,9 +848,17 @@
     var c = clockText(now);
     if (c !== lastClock) { els.clock.textContent = c; els.sleepClock.textContent = c; lastClock = c; }
     if (state.asleep) return;
+    var night = isNightDim(now);
+    if (night !== state.night) { state.night = night; document.body.classList.toggle("night", night); }
 
+    if (state.page !== "bus" && now - state.idleAt >= CONFIG.idleReturnMs) {
+      state.rotatePausedUntil = 0;
+      showPage("bus", false);
+    }
     rotateIfDue(now);
-    tickRows(now);
+    renderHero(now);
+    if (state.page === "bus") tickRows(now);
+    else PAGES[state.page].tick(now);
 
     var minuteKey = Math.floor(now / 60000);
     if (minuteKey !== lastShuttleMin) { els.shuttle.innerHTML = shuttleText(now); lastShuttleMin = minuteKey; }
@@ -588,13 +867,13 @@
     var t = state.lastSuccess ? sgt(state.lastSuccess) : null;
     els.updated.textContent = !t ? "" : stale
       ? "Times may be out of date, last checked " + hhmm(t.h, t.m)
-      : "Checked " + hhmm(t.h, t.m);
+      : "Checked " + hhmm(t.h, t.m) + (state.hasEstimates ? ". ~ means no GPS" : "");
     els.updated.className = stale ? "stale" : "";
   }
 
   // ── Auto-rotate between the two main stops ─────────────────────────────────
   function rotating(now) {
-    return now >= state.rotatePausedUntil && CONFIG.rotateStops.indexOf(state.active) !== -1;
+    return state.page === "bus" && now >= state.rotatePausedUntil && CONFIG.rotateStops.indexOf(state.active) !== -1;
   }
   function restartRotateBar() {
     var tab = els.tabs.querySelector('[aria-selected="true"]');
@@ -603,7 +882,7 @@
     if (rotating(Date.now())) { void tab.offsetWidth; tab.classList.add("rotating"); }
   }
   function rotateIfDue(now) {
-    if (now < state.rotatePausedUntil) return;
+    if (state.page !== "bus" || now < state.rotatePausedUntil) return;
     if (CONFIG.rotateStops.indexOf(state.active) === -1) {   // pause ended on a side stop: return home
       selectStop(CONFIG.rotateStops[0], false);
       return;
@@ -616,6 +895,7 @@
   }
   function selectStop(code, byUser) {
     var now = Date.now();
+    if (state.page !== "bus") showPage("bus", byUser);
     if (byUser) state.rotatePausedUntil = now + CONFIG.rotatePauseMs;
     state.rotateAt = now + CONFIG.rotateMs;
     if (code !== state.active) {
@@ -626,13 +906,340 @@
     renderTabs(); renderList(); tickRows(now);
   }
 
+  // ── Pages: Roads, Checkpoints, Shuttle ─────────────────────────────────────
+  // Each page module is { enter(), leave(), tick(now) }. enter starts its own polling,
+  // leave stops it, so a page only costs network and CPU while it is on screen.
+  var PAGES = {};
+  function pageEl(id) { return id === "bus" ? els.list : document.querySelector('section[data-page="' + id + '"]'); }
+  function showPage(id, byUser) {
+    if (id !== "bus" && !PAGES[id]) id = "bus";
+    var now = Date.now();
+    state.idleAt = now;
+    if (id === state.page) return;
+    if (PAGES[state.page]) PAGES[state.page].leave();
+    pageEl(state.page).hidden = true;
+    state.page = id;
+    pageEl(id).hidden = false;
+    pageEl(id).scrollTop = 0;
+    if (id === "bus") {
+      state.rotateAt = now + CONFIG.rotateMs;
+      renderTabs(); renderList(); tickRows(now);
+      return;
+    }
+    renderTabs();
+    PAGES[id].enter();
+    PAGES[id].tick(now);
+  }
+
+  // Roads and Checkpoints share one /api/driving response, kept for 2 min.
+  var drivingMemo = { at: 0, promise: null };
+  function getDriving() {
+    var now = Date.now();
+    if (drivingMemo.promise && now - drivingMemo.at < CONFIG.drivingMemoMs) return drivingMemo.promise;
+    drivingMemo.at = now;
+    drivingMemo.promise = getJson(CONFIG.apiBase + "/driving").catch(function (err) {
+      drivingMemo.at = 0;   // don't hold on to a failure
+      throw err;
+    });
+    return drivingMemo.promise;
+  }
+
+  // ── Roads: expressways as numbers and words. Data: /api/driving every 2 min while open ──
+  var ROAD_ORDER = ["AYE", "PIE", "BKE", "KJE", "CTE", "SLE", "TPE", "ECP", "MCE", "KPE"];
+  var WEST_ROADS = ["AYE", "PIE", "BKE", "KJE", "MCE"];
+  var ROAD_CODE_WORDS = /^(AYE|PIE|BKE|KJE|CTE|SLE|TPE|ECP|MCE|KPE)$/;
+  var ERR_DRIVING = {
+    missing: { say: "Roads and checkpoints need the online server", sub: "The Pi's local server only does buses. Open the board from the Vercel address to see these." },
+    lta:     { say: "LTA isn't sending traffic data", sub: "Their service is down for now. Trying again in 2 minutes." },
+    server:  { say: "The traffic server hit an error", sub: "Trying again in 2 minutes." },
+    timeout: { say: "The traffic server took too long", sub: "Trying again in 2 minutes." }
+  };
+  function titleCase(s) {
+    return String(s || "").toLowerCase().replace(/[a-z]+/g, function (w) {
+      return ROAD_CODE_WORDS.test(w.toUpperCase()) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1);
+    });
+  }
+  function incidentTime(msg) {   // "(10/12)20:49 ..." -> minutes since 1 Jan-ish, for ordering only
+    var m = /^\((\d{1,2})\/(\d{1,2})\)(\d{1,2}):(\d{2})/.exec(msg || "");
+    return m ? { key: ((+m[2]) * 31 + (+m[1])) * 1440 + (+m[3]) * 60 + (+m[4]), h: +m[3], min: +m[4] } : null;
+  }
+  function incidentRoad(msg) { var m = / on ([A-Z]{3})\b/.exec(msg || ""); return m ? m[1] : null; }
+  function incidentWord(type, n) {
+    var t = String(type || "").toLowerCase();
+    var w = /breakdown/.test(t) ? "breakdown" : /roadwork/.test(t) ? "roadworks" : /accident/.test(t) ? "accident" : t || "incident";
+    return n + " " + w + (n > 1 && (w === "breakdown" || w === "accident" || w === "incident") ? "s" : "");
+  }
+  function incidentLine(incidents) {
+    var west = incidents.filter(function (i) { return WEST_ROADS.indexOf(incidentRoad(i.Message)) !== -1 && incidentTime(i.Message); });
+    var newest = function (list) { return list.sort(function (a, b) { return incidentTime(b.Message).key - incidentTime(a.Message).key; })[0]; };
+    // Breakdowns and accidents change a trip; roadworks are planned and already counted per road.
+    var pick = newest(west.filter(function (i) { return !/roadwork/i.test(i.Type); })) || newest(west);
+    if (!pick) return "No incidents on western expressways.";
+    var t = incidentTime(pick.Message);
+    var text = pick.Message.replace(/^\([^)]*\)\d{1,2}:\d{2}\s*/, "").replace(/^Vehicle /, "")
+      .replace(/\((towards [^)]+)\)/, "$1,").replace(/\s*\.$/, "");
+    return "<b>" + hhmm(t.h, t.min) + "</b> " + esc(text);
+  }
+  function roadRows(d) {
+    var exByCode = {}, ttByCode = {}, incByCode = {};
+    (Array.isArray(d.expressways) ? d.expressways : []).forEach(function (e) { if (e) exByCode[String(e.code || e.name).toUpperCase()] = e; });
+    (Array.isArray(d.travelTimes) ? d.travelTimes : []).forEach(function (t) {
+      if (!t || !t.name) return;
+      var k = String(t.name).toUpperCase();
+      (ttByCode[k] = ttByCode[k] || []).push(t);
+    });
+    var incidents = Array.isArray(d.incidents) ? d.incidents.filter(function (i) { return i && typeof i.Message === "string"; }) : [];
+    incidents.forEach(function (i) {
+      var road = incidentRoad(i.Message);
+      if (!road) return;
+      var byType = incByCode[road] = incByCode[road] || {};
+      var w = incidentWord(i.Type, 1).replace(/^1 /, "");
+      byType[w] = (byType[w] || 0) + 1;
+    });
+    return {
+      rows: ROAD_ORDER.filter(function (c) { return exByCode[c] || ttByCode[c]; }).map(function (code) {
+        var ex = exByCode[code];
+        var dirs = (ttByCode[code] || []).slice().sort(function (a, b) { return a.direction - b.direction; }).slice(0, 2);
+        var chips = Object.keys(incByCode[code] || {}).map(function (w) { return incidentWord(w, incByCode[code][w]); });
+        return { code: code, status: ex && ex.status, estimate: !!ex && ex.source === "estimate", dirs: dirs, chip: chips.join(", ") };
+      }),
+      note: incidentLine(incidents)
+    };
+  }
+  var roads = { timer: null, data: null, at: 0, err: null, gen: 0 };
+  function renderRoads() {
+    var el = pageEl("roads");
+    if (!roads.data) {
+      var e = roads.err ? ERR_DRIVING[roads.err] || ERR[roads.err] || ERR.server : { say: "Getting road conditions", sub: "This takes a second or two." };
+      el.innerHTML = '<div class="note"><b>' + e.say + "</b><span>" + e.sub + "</span></div>";
+      return;
+    }
+    var r = roadRows(roads.data);
+    if (!r.rows.length) { el.innerHTML = '<div class="note"><b>No road data from LTA</b><span>Trying again in 2 minutes.</span></div>'; return; }
+    var t = sgt(roads.at);
+    el.innerHTML = '<div class="roads' + (r.rows.length > 8 ? " dense" : "") + '">' + r.rows.map(function (row) {
+      var st = row.status === "jammed" ? "Jammed" : row.status === "slow" ? "Slow" : row.status === "clear" ? "Clear" : "";
+      return '<div class="road"><span class="badge">' + row.code + "</span>" +
+        '<span class="st ' + esc(row.status || "") + (row.estimate ? " est" : "") + '">' + st + (st && row.estimate ? "<small>estimated</small>" : "") + "</span>" +
+        [0, 1].map(function (i) {
+          var dir = row.dirs[i];
+          return '<span class="dir">' + (dir ? esc(titleCase(dir.farEndPoint)) + "<b>" + Math.round(dir.totalMinutes) + "</b> min" : "") + "</span>";
+        }).join("") +
+        '<span class="chip">' + esc(row.chip) + "</span></div>";
+    }).join("") + '<p class="roadNote"><span>' + r.note + "</span><span>" + (roads.err ? "Couldn't refresh, " : "") + "as of " + hhmm(t.h, t.m) + "</span></p></div>";
+  }
+  function loadRoads() {
+    var gen = roads.gen;
+    getDriving().then(function (d) {
+      if (gen !== roads.gen) return;
+      roads.data = d; roads.at = Date.now(); roads.err = null; renderRoads();
+    }, function (err) {
+      if (gen !== roads.gen) return;
+      roads.err = err.message; renderRoads();
+    });
+    roads.timer = setTimeout(loadRoads, CONFIG.drivingMemoMs + 500);
+  }
+  PAGES.roads = {
+    enter: function () { roads.gen++; renderRoads(); loadRoads(); },
+    leave: function () { roads.gen++; clearTimeout(roads.timer); },
+    tick: function () {}
+  };
+
+  // ── Checkpoints: Woodlands and Tuas camera photos. Same /api/driving data, every 2 min ──
+  var CHECKPOINTS = [
+    { id: "woodlands", name: "Woodlands", cams: [{ id: "2701", label: "Causeway" }, { id: "2702", label: "Checkpoint" }],
+      trip: { road: "BKE", far: "WOODLANDS CENTRE", label: "BKE to Woodlands Centre" } },
+    { id: "tuas", name: "Tuas", cams: [{ id: "4703", label: "Second Link" }, { id: "4713", label: "Checkpoint" }],
+      trip: { road: "AYE", far: "TUAS CHECKPOINT", label: "AYE to Tuas Checkpoint" } }
+  ];
+  // LTA photo file names carry the capture time in UTC: 2701_2142_20261210134550_FBCD29.jpg
+  function photoTimeSgt(url) {
+    var m = /_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_[^/?]*\.jpg/i.exec(String(url || ""));
+    if (!m) return null;
+    var ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    if (!isFinite(ms)) return null;
+    var t = sgt(ms);
+    return hhmm(t.h, t.m);
+  }
+  var cams = { timer: null, data: null, err: null, gen: 0, choice: { woodlands: "2701", tuas: "4703" }, failed: {}, shown: {} };
+  function camLink(id) {
+    var list = cams.data && Array.isArray(cams.data.cameras) ? cams.data.cameras : [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c && String(c.CameraID) === id && /^https:\/\//.test(c.ImageLink || "")) return c.ImageLink;
+    }
+    return null;
+  }
+  function tripMinutes(trip) {
+    var list = cams.data && Array.isArray(cams.data.travelTimes) ? cams.data.travelTimes : [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (t && String(t.name).toUpperCase() === trip.road && String(t.farEndPoint).toUpperCase() === trip.far && isFinite(t.totalMinutes)) return Math.round(t.totalMinutes);
+    }
+    return null;
+  }
+  function renderCams() {
+    var el = pageEl("checkpoints");
+    if (!cams.data) {
+      var e = cams.err ? ERR_DRIVING[cams.err] || ERR[cams.err] || ERR.server : { say: "Getting checkpoint photos", sub: "This takes a second or two." };
+      el.innerHTML = '<div class="note"><b>' + e.say + "</b><span>" + e.sub + "</span></div>";
+      cams.shown = {};
+      return;
+    }
+    if (!el.querySelector(".cams")) {
+      el.innerHTML = '<div class="cams">' + CHECKPOINTS.map(function (cp) {
+        return '<div class="cam" data-cp="' + cp.id + '"><div class="camBar"><h2>' + cp.name + '</h2><span class="seg">' + cp.cams.map(function (c) {
+            return '<button type="button" data-cam="' + c.id + '">' + c.label + "</button>";
+          }).join("") + '</span></div><div class="shot"></div>' +
+          '<div class="camMeta"><span class="camTime"></span><span class="camTrip"></span></div></div>';
+      }).join("") + "</div>";
+      cams.shown = {};
+    }
+    CHECKPOINTS.forEach(function (cp) {
+      var box = el.querySelector('[data-cp="' + cp.id + '"]');
+      var id = cams.choice[cp.id], cam = cp.cams.filter(function (c) { return c.id === id; })[0];
+      var url = camLink(id), shot = box.querySelector(".shot");
+      Array.prototype.forEach.call(box.querySelectorAll(".seg button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cam") === id)); });
+      var key = url && !cams.failed[url] ? url : "missing:" + id;
+      if (cams.shown[cp.id] !== key) {   // only touch the <img> when the photo itself changes
+        cams.shown[cp.id] = key;
+        shot.innerHTML = "";
+        if (key === url) {
+          var img = new Image();
+          img.alt = cp.name + " " + cam.label + " camera";
+          img.referrerPolicy = "no-referrer";
+          img.decoding = "async";
+          img.onerror = function () { cams.failed[url] = true; if (state.page === "checkpoints") renderCams(); };
+          img.src = url;
+          shot.appendChild(img);
+        } else {
+          shot.innerHTML = "<p>" + cp.name + " " + esc(cam.label.toLowerCase()) + " camera isn't available from LTA right now.</p>";
+        }
+      }
+      var when = key === url ? photoTimeSgt(url) : null;
+      box.querySelector(".camTime").textContent = when ? "Photo from " + when : "";
+      var mins = tripMinutes(cp.trip);
+      box.querySelector(".camTrip").innerHTML = mins === null ? "" : esc(cp.trip.label) + " <b>" + mins + "</b> min";
+    });
+  }
+  function loadCams() {
+    var gen = cams.gen;
+    getDriving().then(function (d) {
+      if (gen !== cams.gen) return;
+      cams.data = d; cams.err = null; cams.failed = {}; renderCams();   // fresh links: retry failed photos
+    }, function (err) {
+      if (gen !== cams.gen) return;
+      cams.err = err.message; renderCams();
+    });
+    cams.timer = setTimeout(loadCams, CONFIG.drivingMemoMs + 500);
+  }
+  pageEl("checkpoints").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-cam]") : null;
+    if (!b) return;
+    var cp = b.closest("[data-cp]").getAttribute("data-cp");
+    cams.choice[cp] = b.getAttribute("data-cam");
+    renderCams();
+  });
+  PAGES.checkpoints = {
+    enter: function () { cams.gen++; renderCams(); loadCams(); },
+    leave: function () {
+      cams.gen++; clearTimeout(cams.timer);
+      pageEl("checkpoints").innerHTML = ""; cams.shown = {};   // drop the photos from memory while hidden
+    },
+    tick: function () {}
+  };
+
+  // ── Shuttle: condo bus loop drawn as a circle. Pure timetable maths, no network ──
+  // Leaves Varsity Park every 30 min 6:00 am–7:30 pm; the loop takes 20 min, then it waits.
+  var LOOP_STOPS = [
+    { at: 0, name: "Varsity Park", lines: ["Varsity Park"] },
+    { at: 4, name: "West Coast Market", lines: ["West Coast", "Market"] },
+    { at: 9, name: "Clementi Mall", lines: ["Clementi", "Mall"] },
+    { at: 15, name: "West Coast Plaza", lines: ["West Coast", "Plaza"] }
+  ];
+  function minToText(min) { min = Math.round(min); return hhmm(Math.floor(min / 60) % 24, min % 60); }
+  function shuttleState(now) {
+    var S = CONFIG.shuttle, t = sgt(now), mins = t.h * 60 + t.m + t.s / 60;
+    var deps = [];
+    for (var d = S.firstDep; d <= S.lastDep; d += S.everyMin) deps.push(d);
+    var upcoming = deps.filter(function (d) { return d > mins; }).slice(0, 3).map(minToText);
+    var first = minToText(S.firstDep);
+    if (mins < S.firstDep) return { phase: "before", minuteInLoop: null, nextDeps: upcoming, label: "First run " + first };
+    var lastDep = deps.filter(function (d) { return d <= mins; }).pop();
+    var since = mins - lastDep;
+    if (since < S.loopMin) {
+      var at = null, next = null;
+      LOOP_STOPS.forEach(function (st) { if (Math.abs(since - st.at) < 0.5) at = st; });
+      for (var i = 0; i < LOOP_STOPS.length && !next; i++) if (LOOP_STOPS[i].at > since) next = LOOP_STOPS[i];
+      var label = since < 0.5 ? "Leaving Varsity Park now"
+        : at ? "At " + at.name
+        : next ? "On the way to " + next.name : "On the way back to Varsity Park";
+      return { phase: "moving", minuteInLoop: since, nextDeps: upcoming, label: label, backAt: minToText(lastDep + S.loopMin) };
+    }
+    if (!upcoming.length) return { phase: "done", minuteInLoop: null, nextDeps: deps.slice(0, 3).map(minToText), label: "First run " + first };
+    var wait = Math.ceil(deps.filter(function (d) { return d > mins; })[0] - mins);
+    return { phase: "boarding", minuteInLoop: 0, nextDeps: upcoming, label: "Leaves Varsity Park in " + wait + " min" };
+  }
+  var LOOP = { cx: 190, cy: 150, r: 92 };
+  function loopPoint(min, r) {
+    var a = (min / CONFIG.shuttle.loopMin) * 2 * Math.PI;
+    return { x: LOOP.cx + r * Math.sin(a), y: LOOP.cy - r * Math.cos(a) };
+  }
+  function loopSvg() {
+    var out = '<svg viewBox="0 0 380 300" role="img" aria-label="Shuttle loop: Varsity Park, West Coast Market, Clementi Mall, West Coast Plaza">' +
+      '<circle class="ring" cx="' + LOOP.cx + '" cy="' + LOOP.cy + '" r="' + LOOP.r + '"/>';
+    LOOP_STOPS.forEach(function (st, i) {
+      var p = loopPoint(st.at, LOOP.r), l = loopPoint(st.at, LOOP.r + 20);
+      var anchor = Math.abs(l.x - LOOP.cx) < 20 ? "middle" : l.x > LOOP.cx ? "start" : "end";
+      var y0 = i === 0 ? l.y - 6 : l.y - (st.lines.length - 1) * 8 + 5;
+      out += '<circle class="stopDot' + (i === 0 ? " home" : "") + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (i === 0 ? 9 : 7) + '"/>';
+      out += '<text text-anchor="' + anchor + '"' + (i === 0 ? ' class="big"' : "") + ">" + st.lines.map(function (line, j) {
+        return '<tspan x="' + l.x.toFixed(1) + '" y="' + (y0 + j * 16).toFixed(1) + '">' + line + "</tspan>";
+      }).join("") + "</text>";
+    });
+    var top = loopPoint(0, LOOP.r);
+    out += '<g id="shuttleBus"><circle cx="' + top.x + '" cy="' + top.y + '" r="13"/></g></svg>';
+    return out;
+  }
+  var shuttle = { lastKey: "", lastBusAt: 0 };
+  function renderShuttle(now) {
+    var el = pageEl("shuttle"), st = shuttleState(now);
+    if (!el.querySelector(".loop")) {
+      el.innerHTML = '<div class="loop">' + loopSvg() + '<div class="loopInfo"><p class="phase"></p><h2></h2><p class="nextLbl"></p><ul></ul><p class="lastRun"></p></div></div>';
+      shuttle.lastKey = ""; shuttle.lastBusAt = 0;
+    }
+    // Move the bus with one transform every 5 s: no re-render, cheap on the Pi.
+    if (now - shuttle.lastBusAt >= 5000) {
+      shuttle.lastBusAt = now;
+      var bus = el.querySelector("#shuttleBus"), deg = (st.minuteInLoop || 0) / CONFIG.shuttle.loopMin * 360;
+      bus.setAttribute("transform", "rotate(" + deg.toFixed(2) + " " + LOOP.cx + " " + LOOP.cy + ")");
+      bus.setAttribute("class", st.phase === "moving" ? "" : "parked");
+    }
+    var key = st.phase + "|" + st.label + "|" + st.nextDeps.join();
+    if (key === shuttle.lastKey) return;
+    shuttle.lastKey = key;
+    var phase = { before: "Not running yet", moving: "On the loop", boarding: "Boarding at Varsity Park", done: "Done for today" }[st.phase];
+    el.querySelector(".phase").textContent = phase;
+    var h2 = el.querySelector("h2");
+    h2.textContent = st.label; h2.className = st.phase === "moving" ? "moving" : "";
+    el.querySelector(".nextLbl").textContent = st.phase === "done" ? "Tomorrow from Varsity Park" : "Next from Varsity Park";
+    el.querySelector("ul").innerHTML = st.nextDeps.map(function (d) { return "<li>" + d + "</li>"; }).join("");
+    el.querySelector(".lastRun").innerHTML = (st.phase === "moving" ? "Back at Varsity Park around <b>" + st.backAt + "</b>. " : "") +
+      "Last run <b>" + minToText(CONFIG.shuttle.lastDep) + "</b>";
+  }
+  PAGES.shuttle = {
+    enter: function () { shuttle.lastBusAt = 0; renderShuttle(Date.now()); },
+    leave: function () { pageEl("shuttle").innerHTML = ""; },
+    tick: renderShuttle
+  };
+
   // ── Night mode ─────────────────────────────────────────────────────────────
   function checkSleep(now) {
     var should = isSleepHour(now) && now > state.wakeUntil;
     if (should === state.asleep) return;
     state.asleep = should;
     document.body.classList.toggle("asleep", should);
-    if (should) { clearTimeout(pollTimer); clearTimeout(weatherTimer); }
+    if (should) { if (state.page !== "bus") showPage("bus", false); clearTimeout(pollTimer); clearTimeout(weatherTimer); }
     else { pollAll(); pollWeather(); }
   }
   function wake() {
@@ -680,10 +1287,14 @@
   // ── Events ─────────────────────────────────────────────────────────────────
   els.tabs.addEventListener("click", function (e) {
     var btn = e.target.closest ? e.target.closest(".tab") : null;
-    if (btn) selectStop(btn.getAttribute("data-code"), true);
+    if (!btn) return;
+    if (btn.hasAttribute("data-page")) showPage(btn.getAttribute("data-page"), true);
+    else selectStop(btn.getAttribute("data-code"), true);
   });
+  els.hero.addEventListener("click", function () { if (heroLast.stop) selectStop(heroLast.stop, true); });
   els.refresh.addEventListener("click", function () { pollAll(); if (Date.now() - state.weatherAt > 60000) pollWeather(); });
   els.sleep.addEventListener("click", wake);
+  document.addEventListener("pointerdown", function () { state.idleAt = Date.now(); }, true);
   els.sleep.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); wake(); } });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { clearTimeout(pollTimer); return; }
@@ -696,12 +1307,15 @@
   state.asleep = isSleepHour(Date.now());
   document.body.classList.toggle("asleep", state.asleep);
   if (!state.asleep) { pollAll(); pollWeather(); }
+  pollLastBus();
   tick();
   setInterval(tick, 1000);
 
   // For tests only.
-  window.__busBuddyLite = { statusFor: statusFor, targetIndex: targetIndex, shuttleText: shuttleText,
-                            isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state };
+  window.__busBuddyLite = { statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, shuttleText: shuttleText,
+                            isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state,
+                            showPage: showPage, getDriving: getDriving, PAGES: PAGES, photoTimeSgt: photoTimeSgt, shuttleState: shuttleState,
+                            lastBusFor: lastBusFor, isNightDim: isNightDim, serviceDay: serviceDay };
 })();
 </script>
 </body>

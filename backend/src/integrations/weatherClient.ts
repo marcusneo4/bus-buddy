@@ -4,6 +4,43 @@ export interface WeatherData {
   temperatureC: number;
   rainProbabilityPct: number;
   ambiance: "rain" | "cloudy" | "sunny";
+  /** First upcoming hour (before 1 am SGT) with rain chance ≥60%, else null. */
+  rainLater: { fromHourSgt: number; pct: number } | null;
+}
+
+const SGT_OFFSET_MS = 8 * 3600_000;
+const HOUR_MS = 3600_000;
+const RAIN_LATER_MIN_PCT = 60;
+
+/**
+ * First upcoming hour with rain chance ≥60%, skipping the current hour and
+ * stopping before 1 am SGT (the board sleeps after that).
+ * @param times - Open-Meteo hourly local strings "YYYY-MM-DDTHH:00" (Asia/Singapore)
+ * @param probs - precipitation_probability per hour (nulls skipped)
+ * @param nowMs - absolute now (device time zone does not matter)
+ */
+export function computeRainLater(
+  times: string[],
+  probs: (number | null)[],
+  nowMs: number
+): { fromHourSgt: number; pct: number } | null {
+  const nowSgt = nowMs + SGT_OFFSET_MS; // shifted so UTC getters read SGT
+  const currentHourStart = Math.floor(nowSgt / HOUR_MS) * HOUR_MS;
+  const sgtHour = new Date(nowSgt).getUTCHours();
+  const dayStart = Math.floor(nowSgt / (24 * HOUR_MS)) * 24 * HOUR_MS;
+  const cutoff = dayStart + (sgtHour < 1 ? 1 : 25) * HOUR_MS;
+
+  for (let i = 0; i < times.length; i++) {
+    const slot = Date.parse(`${times[i]}:00Z`); // local string read as shifted-SGT
+    if (!Number.isFinite(slot)) continue;
+    if (slot <= currentHourStart || slot >= cutoff) continue;
+    const pct = probs[i];
+    if (typeof pct !== "number" || !Number.isFinite(pct)) continue;
+    if (pct >= RAIN_LATER_MIN_PCT) {
+      return { fromHourSgt: new Date(slot).getUTCHours(), pct: Math.round(pct) };
+    }
+  }
+  return null;
 }
 
 interface OpenMeteoResponse {
@@ -14,7 +51,8 @@ interface OpenMeteoResponse {
     weather_code: number;
   };
   hourly?: {
-    precipitation_probability?: number[];
+    time?: string[];
+    precipitation_probability?: (number | null)[];
   };
 }
 
@@ -50,7 +88,7 @@ export async function fetchWeather(): Promise<WeatherData> {
     longitude: String(env.SINGAPORE_LON),
     current: "temperature_2m,weather_code,precipitation",
     hourly: "precipitation_probability",
-    forecast_hours: "1",
+    forecast_hours: "13",
     timezone: "Asia/Singapore",
   });
 
@@ -76,5 +114,11 @@ export async function fetchWeather(): Promise<WeatherData> {
     rainProbabilityPct
   );
 
-  return { temperatureC, rainProbabilityPct, ambiance };
+  const rainLater = computeRainLater(
+    data.hourly?.time ?? [],
+    data.hourly?.precipitation_probability ?? [],
+    Date.now()
+  );
+
+  return { temperatureC, rainProbabilityPct, ambiance, rainLater };
 }

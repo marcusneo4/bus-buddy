@@ -12,6 +12,7 @@ import {
   fetchTrafficImages,
   fetchTrafficSpeedBands,
   fetchEstTravelTimes,
+  fetchBusRoutes,
 } from "../integrations/ltaClient.js";
 import { fetchWeather } from "../integrations/weatherClient.js";
 import { normalizeServices } from "../domain/normalizeBusArrival.js";
@@ -19,8 +20,10 @@ import {
   aggregateExpressways,
   aggregateExpresswaysFromTravelTimes,
   aggregateTravelTimes,
+  mergeExpressways,
   prioritizeCameras,
 } from "../domain/driving.js";
+import { lastBusByStop } from "../domain/lastBus.js";
 import { TtlCache } from "../lib/cache.js";
 import { env } from "../config/env.js";
 
@@ -31,6 +34,8 @@ const cache = new TtlCache(env.CACHE_TTL_MS);
 const DRIVING_CACHE_TTL_MS = 60_000;
 const WEATHER_CACHE_TTL_MS = 5 * 60_000;
 const WEATHER_CACHE_KEY = "weather:singapore";
+const LASTBUS_CACHE_KEY = "lastbus:routes";
+const LASTBUS_CACHE_TTL_MS = 24 * 3600_000;
 
 /** Wraps async route handlers so rejections are passed to central error middleware. */
 function wrapAsync(
@@ -76,6 +81,92 @@ router.get(
       const message = err instanceof Error ? err.message : String(err);
       console.error(`${ROUTE_TAG} /api/dashboard failed:`, message);
       res.status(502).json({ error: "Bus data temporarily unavailable" });
+    }
+  })
+);
+
+/**
+ * All stops for the door board in one call: ?stops=16131:4,16009:8
+ * (stopCode:walkTimeMin pairs). One stop failing does not fail the others.
+ */
+const boardStopSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .transform((raw) => raw.split(",").map((pair) => pair.trim()).filter(Boolean))
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .regex(/^\d{5}(:\d{1,2})?$/, "each stop must look like 16131 or 16131:4")
+          .transform((pair) => {
+            const [stopCode, walk] = pair.split(":");
+            return { stopCode, walkTimeMin: walk === undefined ? 5 : Math.min(60, Number(walk)) };
+          })
+      )
+      .min(1)
+      .max(8)
+  );
+
+router.get(
+  "/board",
+  wrapAsync(async (req: Request, res: Response) => {
+    const parsed = boardStopSchema.safeParse(req.query.stops);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid query parameters",
+        details: parsed.error.issues.map((issue) => issue.message),
+      });
+      return;
+    }
+
+    const results = await Promise.allSettled(
+      parsed.data.map(({ stopCode }) =>
+        cache.getOrLoad(`dashboard:${stopCode}`, () => fetchBusArrivals(stopCode))
+      )
+    );
+
+    const stops = parsed.data.map(({ stopCode, walkTimeMin }, i) => {
+      const result = results[i];
+      if (result.status === "fulfilled") {
+        return { stopCode, services: normalizeServices(result.value, walkTimeMin) };
+      }
+      const message = result.reason instanceof Error ? result.reason.message : String(result.reason);
+      console.error(`${ROUTE_TAG} /api/board stop ${stopCode} failed:`, message);
+      return { stopCode, error: "Bus data temporarily unavailable" };
+    });
+
+    const allFailed = stops.every((stop) => "error" in stop);
+    res.status(allFailed ? 502 : 200).json({ fetchedAt: new Date().toISOString(), stops });
+  })
+);
+
+const lastBusStopsSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.split(",").map((code) => code.trim()))
+  .pipe(z.array(z.string().regex(/^\d{5}$/, "each stop must be a 5-digit code")).min(1).max(8));
+
+router.get(
+  "/lastbus",
+  wrapAsync(async (req: Request, res: Response) => {
+    const parsed = lastBusStopsSchema.safeParse(req.query.stops);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid query parameters",
+        details: parsed.error.issues.map((issue) => issue.message),
+      });
+      return;
+    }
+    try {
+      const rows = await cache.getOrLoad(LASTBUS_CACHE_KEY, () => fetchBusRoutes(), LASTBUS_CACHE_TTL_MS);
+      res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=86400");
+      res.json({ stops: lastBusByStop(rows, parsed.data) });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`${ROUTE_TAG} /api/lastbus failed:`, message);
+      res.status(502).json({ error: "Last bus data temporarily unavailable" });
     }
   })
 );
@@ -152,10 +243,15 @@ router.get(
         env.SINGAPORE_LON
       );
 
-      let expressways = aggregateExpressways(speedBands);
-      if (expressways.length === 0) {
-        expressways = aggregateExpresswaysFromTravelTimes(travelTimes);
+      const fromBands = aggregateExpressways(speedBands);
+      if (fromBands.length > 0) {
+        // Per-road coverage, so a deploy check can tell a partial feed from a full one.
+        console.info(
+          `${ROUTE_TAG} speed-band segments per road: ` +
+            fromBands.map((e) => `${e.code}=${e.segments ?? 0}`).join(" ")
+        );
       }
+      const expressways = mergeExpressways(fromBands, aggregateExpresswaysFromTravelTimes(travelTimes));
 
       const aggregatedTravelTimes = aggregateTravelTimes(travelTimes);
 
