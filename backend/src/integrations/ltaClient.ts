@@ -233,6 +233,7 @@ export async function fetchTrafficSpeedBands(): Promise<LtaTrafficSpeedBand[]> {
   // LTA DataMall 2.0: paginate (500 per page). Cap at 3 pages to avoid timeout; 1500 segments is enough for heatmap.
   // Try the known-working v3 endpoint first; fall back to legacy names in case LTA changes the API.
   const paths = [
+    "/v4/TrafficSpeedBands",
     "/v3/TrafficSpeedBands",
     "/TrafficSpeedBandsv2",
     "/TrafficSpeedBands",

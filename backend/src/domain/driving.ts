@@ -13,8 +13,35 @@ export type ExpresswayStatus = "jammed" | "slow" | "clear";
 
 export interface ExpresswaySummary {
   name: string;
+  /** Short code (AYE, PIE, ...) or the road name when unknown. */
+  code: string;
   avgBand: number;
   status: ExpresswayStatus;
+  /** "bands" = live speed bands; "estimate" = derived from travel times. */
+  source: "bands" | "estimate";
+  /** Share of segments at band ≤2 and ≤4; null when estimated. */
+  bandShare: { le2: number; le4: number } | null;
+}
+
+const EXPRESSWAY_CODES: Record<string, string> = {
+  "AYER RAJAH EXPRESSWAY": "AYE",
+  "PAN ISLAND EXPRESSWAY": "PIE",
+  "BUKIT TIMAH EXPRESSWAY": "BKE",
+  "KRANJI EXPRESSWAY": "KJE",
+  "CENTRAL EXPRESSWAY": "CTE",
+  "SELETAR EXPRESSWAY": "SLE",
+  "TAMPINES EXPRESSWAY": "TPE",
+  "EAST COAST PARKWAY": "ECP",
+  "MARINA COASTAL EXPRESSWAY": "MCE",
+  "KALLANG-PAYA LEBAR EXPRESSWAY": "KPE",
+};
+const KNOWN_CODES = new Set(Object.values(EXPRESSWAY_CODES));
+
+/** Expressway short code for a road name (full name or bare code), else null. */
+export function expresswayCode(roadName: string): string | null {
+  const key = String(roadName ?? "").trim().toUpperCase();
+  if (KNOWN_CODES.has(key)) return key;
+  return EXPRESSWAY_CODES[key] ?? null;
 }
 
 export interface TravelTimeSegment {
@@ -75,7 +102,8 @@ const TYPICAL_CLEAR_MINS: Record<string, number> = {
 /** Typical speed (km/h) per LTA band 1–8 for expressways. Band 1 ≈ standstill, 8 ≈ free flow. */
 const BAND_TO_KMH: number[] = [0, 8, 18, 28, 38, 50, 62, 74, 86];
 
-const EXPRESSWAY_CATEGORY = "A";
+/** v3 uses letter categories ("A"), v4 numeric ("1"). */
+const EXPRESSWAY_CATEGORIES = new Set(["A", "1"]);
 const MIN_VALID_SPEED = 0;
 const MAX_VALID_SPEED = 120;
 
@@ -98,10 +126,16 @@ function effectiveSpeedKmh(segment: LtaTrafficSpeedBand): number {
   return BAND_TO_KMH[band] ?? 40;
 }
 
-/** Status from average speed: jammed = crawl, slow = heavy congestion, clear = moving well. */
-function speedToStatus(avgSpeedKmh: number): ExpresswayStatus {
-  if (avgSpeedKmh < 18) return "jammed";
-  if (avgSpeedKmh < 42) return "slow";
+/**
+ * Jam rule (SpeedBand 1–8): an average alone hides a short crawl on a long road,
+ * so look at the share of slow segments too.
+ * - jammed: ≥15% of segments at band ≤2, or average band ≤3
+ * - slow:   ≥15% of segments at band ≤4, or average band ≤5
+ * - clear:  otherwise
+ */
+function bandsToStatus(le2: number, le4: number, avgBand: number): ExpresswayStatus {
+  if (le2 >= 0.15 || avgBand <= 3) return "jammed";
+  if (le4 >= 0.15 || avgBand <= 5) return "slow";
   return "clear";
 }
 
@@ -127,25 +161,39 @@ export function aggregateExpressways(
 ): ExpresswaySummary[] {
   if (bands.length === 0) return [];
 
-  const byRoad = new Map<string, { sumSpeed: number; count: number }>();
+  const byRoad = new Map<
+    string,
+    { sumSpeed: number; sumBand: number; le2: number; le4: number; count: number }
+  >();
 
   for (const segment of bands) {
     if (!segment?.RoadName || typeof segment.RoadName !== "string") continue;
-    if (segment.RoadCategory !== EXPRESSWAY_CATEGORY) continue;
+    if (!EXPRESSWAY_CATEGORIES.has(String(segment.RoadCategory))) continue;
 
-    const speed = effectiveSpeedKmh(segment);
-    const entry = byRoad.get(segment.RoadName) ?? { sumSpeed: 0, count: 0 };
-    entry.sumSpeed += speed;
+    const key = expresswayCode(segment.RoadName) ?? segment.RoadName;
+    const band = Math.max(1, Math.min(8, Math.round(Number(segment.SpeedBand) || 0)));
+    const entry =
+      byRoad.get(key) ?? { sumSpeed: 0, sumBand: 0, le2: 0, le4: 0, count: 0 };
+    entry.sumSpeed += effectiveSpeedKmh(segment);
+    entry.sumBand += band;
+    if (band <= 2) entry.le2 += 1;
+    if (band <= 4) entry.le4 += 1;
     entry.count += 1;
-    byRoad.set(segment.RoadName, entry);
+    byRoad.set(key, entry);
   }
 
   return Array.from(byRoad.entries())
-    .map(([name, { sumSpeed, count }]) => {
-      const avgSpeedKmh = sumSpeed / count;
-      const status = speedToStatus(avgSpeedKmh);
-      const avgBand = speedToBand(avgSpeedKmh);
-      return { name, avgBand, status };
+    .map(([name, e]): ExpresswaySummary => {
+      const le2 = Math.round((e.le2 / e.count) * 100) / 100;
+      const le4 = Math.round((e.le4 / e.count) * 100) / 100;
+      return {
+        name,
+        code: expresswayCode(name) ?? name,
+        avgBand: speedToBand(e.sumSpeed / e.count),
+        status: bandsToStatus(le2, le4, e.sumBand / e.count),
+        source: "bands",
+        bandShare: { le2, le4 },
+      };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -239,13 +287,20 @@ export function aggregateExpresswaysFromTravelTimes(
       const status = statusFromRatio(avgRatio, 1);
       const avgBand =
         status === "jammed" ? 2 : status === "slow" ? 4 : 7;
-      return { name, avgBand, status };
+      return {
+        name,
+        code: expresswayCode(name) ?? name,
+        avgBand,
+        status,
+        source: "estimate" as const,
+        bandShare: null,
+      };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Camera IDs that must always appear (e.g. checkpoint cams). */
-const MUST_SHOW_CAMERA_IDS = new Set(["8701", "9701"]);
+/** Woodlands (2701 causeway, 2702 checkpoint) and Tuas (4703 second link, 4713 checkpoint). */
+const MUST_SHOW_CAMERA_IDS = new Set(["2701", "2702", "4703", "4713"]);
 
 /** Camera IDs for West Coast / AYE / MCE focus. */
 const WEST_FOCUS_CAMERA_IDS = new Set([

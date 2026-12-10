@@ -47,8 +47,6 @@ const CAMERA_LABELS: Record<string, string> = {
   "1711": "ECP – Laguna / Bay East",
   "1712": "ECP – Marina South",
   // PIE – Pan Island Expressway
-  "2701": "PIE – Changi",
-  "2702": "PIE – Tampines",
   "2703": "PIE – Bedok N",
   "2704": "PIE – Eunos",
   "2705": "PIE – Paya Lebar",
@@ -67,7 +65,6 @@ const CAMERA_LABELS: Record<string, string> = {
   // KJE – Kranji Expressway
   "4701": "KJE – Kranji Expy",
   "4702": "KJE – BKE Jct",
-  "4703": "KJE – Bukit Batok",
   "4704": "KJE – Bukit Gombak",
   "4705": "KJE – Chinese Garden",
   "4706": "KJE – Pandan",
@@ -97,9 +94,11 @@ const CAMERA_LABELS: Record<string, string> = {
   "7797": "KPE – Upper Boon Keng",
   "7798": "KPE – Tampines Ave 10",
   // Checkpoints
-  "8701": "Woodlands Checkpoint",
+  "2701": "Woodlands Causeway",
+  "2702": "Woodlands Checkpoint",
+  "4703": "Tuas Second Link",
+  "4713": "Tuas Checkpoint",
   "8702": "SLE – Yishun / Sembawang",
-  "9701": "Tuas Checkpoint",
   "9702": "Tuas – Second Link (W)",
   "9703": "Tuas – Benoi Rd",
   "9704": "Tuas – Tuas Ave 2",
@@ -107,7 +106,7 @@ const CAMERA_LABELS: Record<string, string> = {
   "9706": "Tuas – Jurong Industrial",
 };
 
-const JB_CHECKPOINT_CAMERAS = new Set(["8701", "9701"]);
+const JB_CHECKPOINT_CAMERAS = new Set(["2701", "2702", "4703", "4713"]);
 const WEST_COAST_FOCUS_CAMERAS = new Set([
   "1501",
   "1502",
