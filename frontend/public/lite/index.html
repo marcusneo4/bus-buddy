@@ -199,6 +199,20 @@
   .roadNote span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .roadNote b { color: var(--chalk); }
 
+  /* ── Checkpoints page: one live photo per checkpoint ── */
+  .cams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 6px 14px 4px; }
+  .cam h2 { font: 700 24px/1 var(--display); margin-left: 2px; }
+  .shot { position: relative; aspect-ratio: 16 / 9; background: #0f171f; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .shot p { padding: 0 18px; text-align: center; color: var(--haze); font-size: 16px; }
+  .camBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .seg { display: flex; gap: 4px; }
+  .seg button { min-height: 34px; padding: 3px 12px; border-radius: 5px; background: var(--kerb); color: var(--haze); font-size: 15px; font-weight: 700; }
+  .seg button[aria-pressed="true"] { background: var(--plate); color: var(--asphalt); }
+  .camMeta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 5px 2px 0; color: var(--haze); font-size: 14px; white-space: nowrap; }
+  .camTrip { overflow: hidden; text-overflow: ellipsis; }
+  .camTrip b { color: var(--chalk); font: 700 19px/1 var(--display); }
+
   /* ── Footer: condo shuttle + data freshness ── */
   .foot {
     display: flex; align-items: center; justify-content: space-between; gap: 14px;
@@ -260,6 +274,7 @@
     .road .dir { grid-column: 2 / 4; }
     .road .chip { grid-row: 1; grid-column: 3; }
     .badge { min-width: 54px; font-size: 20px; }
+    .cams { grid-template-columns: 1fr; }
     .foot { flex-wrap: wrap; row-gap: 0; padding-top: 6px; padding-bottom: 6px; }
     #shuttle { white-space: normal; flex-basis: 100%; }
     .fresh { margin-left: auto; }
@@ -923,7 +938,110 @@
     leave: function () { roads.gen++; clearTimeout(roads.timer); },
     tick: function () {}
   };
-  PAGES.checkpoints = placeholderPage("checkpoints", "Checkpoints", true);
+
+  // ── Checkpoints: Woodlands and Tuas camera photos. Same /api/driving data, every 2 min ──
+  var CHECKPOINTS = [
+    { id: "woodlands", name: "Woodlands", cams: [{ id: "2701", label: "Causeway" }, { id: "2702", label: "Checkpoint" }],
+      trip: { road: "BKE", far: "WOODLANDS CENTRE", label: "BKE to Woodlands Centre" } },
+    { id: "tuas", name: "Tuas", cams: [{ id: "4703", label: "Second Link" }, { id: "4713", label: "Checkpoint" }],
+      trip: { road: "AYE", far: "TUAS CHECKPOINT", label: "AYE to Tuas Checkpoint" } }
+  ];
+  // LTA photo file names carry the capture time in UTC: 2701_2142_20261210134550_FBCD29.jpg
+  function photoTimeSgt(url) {
+    var m = /_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_[^/?]*\.jpg/i.exec(String(url || ""));
+    if (!m) return null;
+    var ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+    if (!isFinite(ms)) return null;
+    var t = sgt(ms);
+    return hhmm(t.h, t.m);
+  }
+  var cams = { timer: null, data: null, err: null, gen: 0, choice: { woodlands: "2701", tuas: "4703" }, failed: {}, shown: {} };
+  function camLink(id) {
+    var list = cams.data && Array.isArray(cams.data.cameras) ? cams.data.cameras : [];
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c && String(c.CameraID) === id && /^https:\/\//.test(c.ImageLink || "")) return c.ImageLink;
+    }
+    return null;
+  }
+  function tripMinutes(trip) {
+    var list = cams.data && Array.isArray(cams.data.travelTimes) ? cams.data.travelTimes : [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (t && String(t.name).toUpperCase() === trip.road && String(t.farEndPoint).toUpperCase() === trip.far && isFinite(t.totalMinutes)) return Math.round(t.totalMinutes);
+    }
+    return null;
+  }
+  function renderCams() {
+    var el = pageEl("checkpoints");
+    if (!cams.data) {
+      var e = cams.err ? ERR_DRIVING[cams.err] || ERR[cams.err] || ERR.server : { say: "Getting checkpoint photos", sub: "This takes a second or two." };
+      el.innerHTML = '<div class="note"><b>' + e.say + "</b><span>" + e.sub + "</span></div>";
+      cams.shown = {};
+      return;
+    }
+    if (!el.querySelector(".cams")) {
+      el.innerHTML = '<div class="cams">' + CHECKPOINTS.map(function (cp) {
+        return '<div class="cam" data-cp="' + cp.id + '"><div class="camBar"><h2>' + cp.name + '</h2><span class="seg">' + cp.cams.map(function (c) {
+            return '<button type="button" data-cam="' + c.id + '">' + c.label + "</button>";
+          }).join("") + '</span></div><div class="shot"></div>' +
+          '<div class="camMeta"><span class="camTime"></span><span class="camTrip"></span></div></div>';
+      }).join("") + "</div>";
+      cams.shown = {};
+    }
+    CHECKPOINTS.forEach(function (cp) {
+      var box = el.querySelector('[data-cp="' + cp.id + '"]');
+      var id = cams.choice[cp.id], cam = cp.cams.filter(function (c) { return c.id === id; })[0];
+      var url = camLink(id), shot = box.querySelector(".shot");
+      Array.prototype.forEach.call(box.querySelectorAll(".seg button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-cam") === id)); });
+      var key = url && !cams.failed[url] ? url : "missing:" + id;
+      if (cams.shown[cp.id] !== key) {   // only touch the <img> when the photo itself changes
+        cams.shown[cp.id] = key;
+        shot.innerHTML = "";
+        if (key === url) {
+          var img = new Image();
+          img.alt = cp.name + " " + cam.label + " camera";
+          img.referrerPolicy = "no-referrer";
+          img.decoding = "async";
+          img.onerror = function () { cams.failed[url] = true; if (state.page === "checkpoints") renderCams(); };
+          img.src = url;
+          shot.appendChild(img);
+        } else {
+          shot.innerHTML = "<p>" + cp.name + " " + esc(cam.label.toLowerCase()) + " camera isn't available from LTA right now.</p>";
+        }
+      }
+      var when = key === url ? photoTimeSgt(url) : null;
+      box.querySelector(".camTime").textContent = when ? "Photo from " + when : "";
+      var mins = tripMinutes(cp.trip);
+      box.querySelector(".camTrip").innerHTML = mins === null ? "" : esc(cp.trip.label) + " <b>" + mins + "</b> min";
+    });
+  }
+  function loadCams() {
+    var gen = cams.gen;
+    getDriving().then(function (d) {
+      if (gen !== cams.gen) return;
+      cams.data = d; cams.err = null; cams.failed = {}; renderCams();   // fresh links: retry failed photos
+    }, function (err) {
+      if (gen !== cams.gen) return;
+      cams.err = err.message; renderCams();
+    });
+    cams.timer = setTimeout(loadCams, CONFIG.drivingMemoMs + 500);
+  }
+  pageEl("checkpoints").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-cam]") : null;
+    if (!b) return;
+    var cp = b.closest("[data-cp]").getAttribute("data-cp");
+    cams.choice[cp] = b.getAttribute("data-cam");
+    renderCams();
+  });
+  PAGES.checkpoints = {
+    enter: function () { cams.gen++; renderCams(); loadCams(); },
+    leave: function () {
+      cams.gen++; clearTimeout(cams.timer);
+      pageEl("checkpoints").innerHTML = ""; cams.shown = {};   // drop the photos from memory while hidden
+    },
+    tick: function () {}
+  };
   PAGES.shuttle = placeholderPage("shuttle", "Shuttle", false);
 
   // ── Night mode ─────────────────────────────────────────────────────────────
@@ -1006,7 +1124,7 @@
   // For tests only.
   window.__busBuddyLite = { statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, shuttleText: shuttleText,
                             isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state,
-                            showPage: showPage, getDriving: getDriving, PAGES: PAGES };
+                            showPage: showPage, getDriving: getDriving, PAGES: PAGES, photoTimeSgt: photoTimeSgt };
 })();
 </script>
 </body>
