@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#1b2631">
+<meta name="theme-color" content="#0a2a5e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b2631'/%3E%3Crect x='5' y='9' width='22' height='14' rx='3' fill='%23f4f6f1'/%3E%3Crect x='5' y='25' width='22' height='3' rx='1.5' fill='%23ffc72c'/%3E%3C/svg%3E">
 <title>Bus Buddy</title>
 <link rel="preload" href="/lite/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -31,18 +31,20 @@
     src: url("/lite/fonts/barlow-semi-condensed-latin-700-normal.woff2") format("woff2"); }
 
   :root {
-    /* Street palette */
-    --asphalt: #1b2631;   /* page */
-    --kerb:    #223140;   /* raised surfaces: tabs strip, footer */
-    --seam:    #2f4254;   /* dividers */
-    --plate:   #f4f6f1;   /* service-number plates */
-    --plate-edge: #c9d1cf;
-    --chalk:   #e9eef3;   /* primary text */
-    --haze:    #97a7b8;   /* secondary text */
-    --lane:    #ffc72c;   /* go now: bus-lane yellow */
-    --verge:   #84dcaa;   /* stay: roadside green */
-    --dusk:    #6c7d8e;   /* can't make it */
-    --signal:  #ff8a7a;   /* errors, full bus */
+    /* Singapore road-sign palette: saturated sign blue, white lettering, painted-road colours.
+       Every text colour clears 7:1 on the page blue so it reads from down the corridor. */
+    --asphalt: #0a2a5e;   /* page: road-sign blue */
+    --kerb:    #061d45;   /* raised strips: tabs, footer */
+    --seam:    #2a4f8f;   /* dividers */
+    --plate:   #ffffff;   /* service-number plates */
+    --plate-edge: #b9cbe8;
+    --chalk:   #ffffff;   /* primary text */
+    --haze:    #cfe0ff;   /* secondary text: pale sign blue, not grey */
+    --lane:    #ffd23f;   /* go now: bus-lane yellow */
+    --verge:   #3fe08a;   /* stay: bright green */
+    --dusk:    #9db7e4;   /* can't make it: still readable */
+    --signal:  #ff6b5e;   /* errors, full bus */
+    --ink:     #0b1630;   /* dark text on plates and the yellow slab */
 
     --display: "Barlow Condensed", "DejaVu Sans Condensed", "Arial Narrow", sans-serif;
     --text: "Barlow Semi Condensed", system-ui, "DejaVu Sans", sans-serif;
@@ -70,7 +72,11 @@
     display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left;
     border-left: 6px solid transparent; padding: 2px 0 2px 10px; border-radius: 2px;
   }
-  .hero.go   { border-left-color: var(--lane); }
+  /* Time to go: the whole header becomes a bus-lane-yellow slab, readable from the corridor */
+  .hero.go { background: var(--lane); border-left-color: var(--lane); border-radius: 6px; padding-right: 16px; color: var(--ink); }
+  .hero.go #heroSay { color: var(--ink); }
+  .hero.go #heroSub, .hero.go #heroSub b { color: var(--ink); }
+  .hero.go .plate { box-shadow: inset 0 0 0 2px var(--ink); }
   .hero.stay { border-left-color: var(--verge); }
   .hero .plate { font-size: 40px; min-width: 88px; }
   .hero .plate:empty { display: none; }
@@ -79,7 +85,6 @@
     display: block; font: 800 40px/1 var(--display); letter-spacing: -.005em;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .hero.go #heroSay { color: var(--lane); }
   .hero.stay #heroSay { color: var(--verge); }
   #heroSub { display: block; color: var(--haze); font-size: 16px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #heroSub b { color: var(--chalk); font-weight: 700; }
@@ -105,7 +110,7 @@
   .tab[aria-selected="true"] { color: var(--chalk); }
   .tab::after {
     content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 4px;
-    background: var(--plate); border-radius: 2px 2px 0 0;
+    background: var(--lane); border-radius: 2px 2px 0 0;
     transform: scaleX(0); transform-origin: left center;
   }
   .tab[aria-selected="true"]::after { transform: scaleX(1); }
@@ -124,20 +129,20 @@
     min-height: 61px; padding: 5px 18px 5px 14px;
     border-bottom: 1px solid var(--seam); border-left: 6px solid transparent;
   }
-  .row.go   { border-left-color: var(--lane); background: linear-gradient(90deg, rgba(255,199,44,.09), rgba(255,199,44,0) 70%); }
+  .row.go   { border-left-color: var(--lane); background: linear-gradient(90deg, rgba(255,210,63,.2), rgba(255,210,63,0) 75%); }
   .row.stay { border-left-color: var(--verge); }
   .row.gone { border-left-color: var(--dusk); }
-  .row.none { opacity: .5; }
+  .row.none { opacity: .75; }
 
   /* The plate: the one loud thing on the board. */
   .plate {
     position: relative; justify-self: start;
     min-width: 84px; padding: 2px 10px 1px; border-radius: 5px;
-    background: linear-gradient(180deg, #ffffff 0%, var(--plate) 55%, #e6eae5 100%); color: #15202a;
+    background: var(--plate); color: var(--ink);
     font: 800 40px/1.05 var(--display); letter-spacing: -.01em; text-align: center;
     box-shadow: inset 0 0 0 1.5px var(--plate-edge), 0 2px 0 rgba(0,0,0,.28);
   }
-  .row.none .plate, .row.gone .plate { background: #aeb8bb; color: #2a3641; box-shadow: inset 0 0 0 1.5px #98a3a7; }
+  .row.none .plate, .row.gone .plate { background: #9db7e4; color: var(--ink); box-shadow: none; }
   .plate.pinned::before {
     content: ""; position: absolute; top: 0; right: 0;
     border-style: solid; border-width: 0 16px 16px 0; border-color: transparent var(--lane) transparent transparent;
@@ -163,7 +168,7 @@
   .load[data-l="standing"] i:nth-child(-n+2) { background: var(--lane); }
   .load[data-l="full"] i                     { background: var(--signal); }
   .t.target b { color: var(--chalk); }
-  .t.missed { opacity: .38; }
+  .t.missed { opacity: .6; }
 
   /* Busy stops (6+ services): tighten rows so all of them fit on the 7" screen. */
   main.dense .row { min-height: 48px; padding-top: 1px; padding-bottom: 1px; }
@@ -185,7 +190,7 @@
   }
   .badge {
     justify-self: start; min-width: 62px; padding: 1px 8px 0; border-radius: 4px; text-align: center;
-    background: linear-gradient(180deg, #ffffff 0%, var(--plate) 55%, #e6eae5 100%); color: #15202a;
+    background: var(--plate); color: var(--ink);
     font: 800 23px/1.15 var(--display); letter-spacing: .01em;
     box-shadow: inset 0 0 0 1.5px var(--plate-edge), 0 1px 0 rgba(0,0,0,.28);
   }
@@ -193,8 +198,9 @@
   .road .st small { font: 500 13px var(--text); color: var(--dusk); margin-left: 3px; }
   .st.clear { color: var(--verge); } .st.slow { color: var(--lane); } .st.jammed { color: var(--signal); }
   /* Estimated (no live speed bands): never a confident coloured status */
-  .road .st.est { color: var(--haze); font-weight: 700; }
-  .road .st.est small { font-size: 15px; color: var(--haze); margin-left: 4px; }
+  /* Estimated (no live speed bands): keep the colour, drop the weight, tag it clearly */
+  .road .st.est { font-weight: 500; }
+  .road .st.est small { font-size: 13px; font-weight: 700; color: var(--haze); margin-left: 6px; padding: 1px 5px; border: 1.5px solid var(--seam); border-radius: 3px; vertical-align: 2px; }
   /* 9–10 roads: tighter rows so all of them fit at 800×480 */
   .roads.dense .road { min-height: 27px; padding-top: 0; padding-bottom: 0; }
   .roads.dense .badge { font-size: 19px; line-height: 1.1; }
@@ -211,7 +217,7 @@
   /* ── Checkpoints page: one live photo per checkpoint ── */
   .cams { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 6px 14px 4px; }
   .cam h2 { font: 700 24px/1 var(--display); margin-left: 2px; }
-  .shot { position: relative; aspect-ratio: 16 / 9; background: #0f171f; border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .shot { position: relative; aspect-ratio: 16 / 9; background: var(--kerb); border-radius: 4px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
   .shot img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .shot p { padding: 0 18px; text-align: center; color: var(--haze); font-size: 16px; }
   .camBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
@@ -233,7 +239,7 @@
   #shuttleBus circle { fill: var(--lane); stroke: var(--asphalt); stroke-width: 3; }
   #shuttleBus.parked circle { fill: var(--haze); }
   .loopInfo { min-width: 0; }
-  .loopInfo .phase { color: var(--haze); font-size: 15px; text-transform: uppercase; letter-spacing: .06em; }
+  .loopInfo .phase { color: var(--haze); font-size: 16px; font-weight: 700; }
   .loopInfo h2 { font: 800 38px/1.02 var(--display); margin: 4px 0 14px; }
   .loopInfo h2.moving { color: var(--lane); }
   .loopInfo ul { list-style: none; display: flex; gap: 8px; margin: 6px 0 14px; flex-wrap: wrap; }
@@ -268,11 +274,11 @@
 
   /* ── Night dim, 11 pm–1 am: swap the palette, no filter or overlay (cheap on the Pi) ── */
   body.night {
-    --chalk: #80878e; --haze: #56616c; --dusk: #46525e; --seam: #263544;
-    --plate: #9aa3a6; --plate-edge: #7f888b;
-    --lane: #a8862e; --verge: #568e70; --signal: #a65f56;
+    --asphalt: #04122b; --kerb: #020b1c; --seam: #163262;
+    --chalk: #c4d0e4; --haze: #8ea4c8; --dusk: #6d85ad;
+    --plate: #b9c6dc; --plate-edge: #8ea4c8;
+    --lane: #d9ad2a; --verge: #36b873; --signal: #d9594e;
   }
-  body.night .plate, body.night .badge { background: var(--plate); color: #18222c; }
   body.night .row.go { background: none; }
   .say span.lastb { color: var(--lane); font-weight: 700; }
   .row.none .say span.lastb { color: var(--dusk); }
