@@ -257,3 +257,25 @@ describe("GET /api/lastbus", () => {
     });
   });
 });
+
+describe("GET /api/driving expressway coverage", () => {
+  it("labels roads missing from partial speed bands as estimates", async () => {
+    const lta = await import("../integrations/ltaClient.js");
+    vi.mocked(lta.fetchTrafficIncidents).mockResolvedValueOnce([]);
+    vi.mocked(lta.fetchTrafficImages).mockResolvedValueOnce([]);
+    vi.mocked(lta.fetchTrafficSpeedBands).mockResolvedValueOnce(
+      Array.from({ length: 6 }, (_, i) => ({
+        LinkID: String(i), RoadName: "AYER RAJAH EXPRESSWAY", RoadCategory: "1", SpeedBand: 8,
+        MinimumSpeed: "70", MaximumSpeed: "90", StartLon: "103", StartLat: "1", EndLon: "103", EndLat: "1",
+      }))
+    );
+    vi.mocked(lta.fetchEstTravelTimes).mockResolvedValueOnce([
+      { Name: "PIE", Direction: 1, FarEndPoint: "CHANGI", StartPoint: "A", EndPoint: "B", EstTime: 40 },
+    ]);
+    const res = await request(app).get("/api/driving");
+    expect(res.status).toBe(200);
+    const byCode = Object.fromEntries(res.body.expressways.map((e: { code: string }) => [e.code, e]));
+    expect(byCode.AYE.source).toBe("bands");
+    expect(byCode.PIE.source).toBe("estimate");
+  });
+});

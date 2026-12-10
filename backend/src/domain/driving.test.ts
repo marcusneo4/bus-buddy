@@ -10,6 +10,7 @@ import {
   aggregateExpresswaysFromTravelTimes,
   prioritizeCameras,
   expresswayCode,
+  mergeExpressways,
 } from "./driving.js";
 import type {
   LtaTrafficSpeedBand,
@@ -268,5 +269,32 @@ describe("prioritizeCameras checkpoints", () => {
     expect(result.slice(0, 4).map((c) => c.CameraID).sort()).toEqual([
       "2701", "2702", "4703", "4713",
     ]);
+  });
+});
+
+describe("mergeExpressways (partial speed-band coverage)", () => {
+  const times: LtaEstTravelTime[] = [
+    { Name: "AYE", Direction: 1, FarEndPoint: "X", StartPoint: "A", EndPoint: "B", EstTime: 20 },
+    { Name: "PIE", Direction: 1, FarEndPoint: "X", StartPoint: "A", EndPoint: "B", EstTime: 40 },
+  ];
+
+  it("uses the estimate for a road with too few band segments", () => {
+    const bands = [seg(1, 8), seg(2, 8)]; // 2 AYE segments only
+    const merged = mergeExpressways(aggregateExpressways(bands), aggregateExpresswaysFromTravelTimes(times));
+    const aye = merged.find((e) => e.code === "AYE")!;
+    expect(aye.source).toBe("estimate");
+    expect(merged.find((e) => e.code === "PIE")!.source).toBe("estimate");
+  });
+
+  it("keeps band results for well-covered roads and estimates for the rest", () => {
+    const bands = Array.from({ length: 10 }, (_, i) => seg(i, i < 2 ? 2 : 8));
+    const merged = mergeExpressways(aggregateExpressways(bands), aggregateExpresswaysFromTravelTimes(times));
+    expect(merged.find((e) => e.code === "AYE")).toMatchObject({ source: "bands", status: "jammed" });
+    expect(merged.find((e) => e.code === "PIE")).toMatchObject({ source: "estimate" });
+  });
+
+  it("returns estimates when there are no bands at all", () => {
+    const merged = mergeExpressways([], aggregateExpresswaysFromTravelTimes(times));
+    expect(merged.map((e) => e.source)).toEqual(["estimate", "estimate"]);
   });
 });

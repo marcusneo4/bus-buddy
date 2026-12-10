@@ -192,6 +192,15 @@
   .road .st { font: 700 22px/1 var(--display); white-space: nowrap; }
   .road .st small { font: 500 13px var(--text); color: var(--dusk); margin-left: 3px; }
   .st.clear { color: var(--verge); } .st.slow { color: var(--lane); } .st.jammed { color: var(--signal); }
+  /* Estimated (no live speed bands): never a confident coloured status */
+  .road .st.est { color: var(--haze); font-weight: 700; }
+  .road .st.est small { font-size: 15px; color: var(--haze); margin-left: 4px; }
+  /* 9–10 roads: tighter rows so all of them fit at 800×480 */
+  .roads.dense .road { min-height: 27px; padding-top: 0; padding-bottom: 0; }
+  .roads.dense .badge { font-size: 19px; line-height: 1.1; }
+  .roads.dense .road .st { font-size: 19px; }
+  .roads.dense .dir b { font-size: 18px; }
+  .roads.dense .roadNote { padding-top: 3px; padding-bottom: 3px; }
   .dir { color: var(--haze); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dir b { font: 700 21px/1 var(--display); color: var(--chalk); margin-left: 4px; }
   .chip { justify-self: end; max-width: 100%; font-size: 13px; font-weight: 700; color: var(--lane); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -493,7 +502,7 @@
     if (lb === null) return null;   // no timetable for this service: no guessing
     if (isMatchedLast(stopCode, svc, ti, now)) return { text: "Last bus tonight, ~" + timeText(Date.parse(svc.arrivals[ti].at)) };
     if (!svc.arrivals.length && now - lb > 10 * 60000) return { text: "No more buses tonight", gone: true };
-    if (ti >= 0 && lb - now <= 30 * 60000 && lb - now >= -10 * 60000) return { text: "Last bus around " + timeText(lb) + " (timetable)" };
+    if (lb - now <= 30 * 60000 && lb - now >= -10 * 60000) return { text: "Last bus around " + timeText(lb) + " (timetable)" };
     return null;
   }
 
@@ -940,7 +949,10 @@
   var WEST_ROADS = ["AYE", "PIE", "BKE", "KJE", "MCE"];
   var ROAD_CODE_WORDS = /^(AYE|PIE|BKE|KJE|CTE|SLE|TPE|ECP|MCE|KPE)$/;
   var ERR_DRIVING = {
-    missing: { say: "Roads and checkpoints need the online server", sub: "The Pi's local server only does buses. Open the board from the Vercel address to see these." }
+    missing: { say: "Roads and checkpoints need the online server", sub: "The Pi's local server only does buses. Open the board from the Vercel address to see these." },
+    lta:     { say: "LTA isn't sending traffic data", sub: "Their service is down for now. Trying again in 2 minutes." },
+    server:  { say: "The traffic server hit an error", sub: "Trying again in 2 minutes." },
+    timeout: { say: "The traffic server took too long", sub: "Trying again in 2 minutes." }
   };
   function titleCase(s) {
     return String(s || "").toLowerCase().replace(/[a-z]+/g, function (w) {
@@ -1005,10 +1017,10 @@
     var r = roadRows(roads.data);
     if (!r.rows.length) { el.innerHTML = '<div class="note"><b>No road data from LTA</b><span>Trying again in 2 minutes.</span></div>'; return; }
     var t = sgt(roads.at);
-    el.innerHTML = '<div class="roads">' + r.rows.map(function (row) {
+    el.innerHTML = '<div class="roads' + (r.rows.length > 8 ? " dense" : "") + '">' + r.rows.map(function (row) {
       var st = row.status === "jammed" ? "Jammed" : row.status === "slow" ? "Slow" : row.status === "clear" ? "Clear" : "";
       return '<div class="road"><span class="badge">' + row.code + "</span>" +
-        '<span class="st ' + esc(row.status || "") + '">' + st + (st && row.estimate ? "<small>estimated</small>" : "") + "</span>" +
+        '<span class="st ' + esc(row.status || "") + (row.estimate ? " est" : "") + '">' + st + (st && row.estimate ? "<small>estimated</small>" : "") + "</span>" +
         [0, 1].map(function (i) {
           var dir = row.dirs[i];
           return '<span class="dir">' + (dir ? esc(titleCase(dir.farEndPoint)) + "<b>" + Math.round(dir.totalMinutes) + "</b> min" : "") + "</span>";

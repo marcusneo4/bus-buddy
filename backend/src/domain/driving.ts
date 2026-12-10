@@ -21,6 +21,8 @@ export interface ExpresswaySummary {
   source: "bands" | "estimate";
   /** Share of segments at band ≤2 and ≤4; null when estimated. */
   bandShare: { le2: number; le4: number } | null;
+  /** Number of speed-band segments behind a "bands" result. */
+  segments?: number;
 }
 
 const EXPRESSWAY_CODES: Record<string, string> = {
@@ -193,6 +195,7 @@ export function aggregateExpressways(
         status: bandsToStatus(le2, le4, e.sumBand / e.count),
         source: "bands",
         bandShare: { le2, le4 },
+        segments: e.count,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -347,4 +350,27 @@ export function prioritizeCameras(
     })
     .slice(0, MAX_CAMERAS)
     .map(({ priority: _p, ...rest }) => rest as TrafficCameraWithDistance);
+}
+
+/** Fewer band segments than this on a road is too thin to call it clear or jammed. */
+const MIN_BAND_SEGMENTS = 5;
+
+/**
+ * Speed bands are paginated and capped, so they can cover only some expressways.
+ * Use the band result where a road has enough segments; otherwise fall back to the
+ * travel-time estimate (labelled "estimate"), so the board never claims a status it
+ * lacks data for.
+ */
+export function mergeExpressways(
+  fromBands: ExpresswaySummary[],
+  fromEstimates: ExpresswaySummary[],
+  minSegments = MIN_BAND_SEGMENTS
+): ExpresswaySummary[] {
+  const byCode = new Map<string, ExpresswaySummary>();
+  for (const est of fromEstimates) byCode.set(est.code, est);
+  for (const band of fromBands) {
+    if ((band.segments ?? 0) >= minSegments) byCode.set(band.code, band);
+    else if (!byCode.has(band.code)) byCode.set(band.code, { ...band, source: "estimate", bandShare: null });
+  }
+  return Array.from(byCode.values()).sort((a, b) => a.name.localeCompare(b.name));
 }

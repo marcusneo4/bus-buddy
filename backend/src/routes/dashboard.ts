@@ -20,6 +20,7 @@ import {
   aggregateExpressways,
   aggregateExpresswaysFromTravelTimes,
   aggregateTravelTimes,
+  mergeExpressways,
   prioritizeCameras,
 } from "../domain/driving.js";
 import { lastBusByStop } from "../domain/lastBus.js";
@@ -242,10 +243,15 @@ router.get(
         env.SINGAPORE_LON
       );
 
-      let expressways = aggregateExpressways(speedBands);
-      if (expressways.length === 0) {
-        expressways = aggregateExpresswaysFromTravelTimes(travelTimes);
+      const fromBands = aggregateExpressways(speedBands);
+      if (fromBands.length > 0) {
+        // Per-road coverage, so a deploy check can tell a partial feed from a full one.
+        console.info(
+          `${ROUTE_TAG} speed-band segments per road: ` +
+            fromBands.map((e) => `${e.code}=${e.segments ?? 0}`).join(" ")
+        );
       }
+      const expressways = mergeExpressways(fromBands, aggregateExpresswaysFromTravelTimes(travelTimes));
 
       const aggregatedTravelTimes = aggregateTravelTimes(travelTimes);
 
