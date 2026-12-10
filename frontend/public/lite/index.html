@@ -257,6 +257,17 @@
   }
   #toast.on { opacity: 1; transform: translate(-50%, 0); }
 
+  /* ── Night dim, 11 pm–1 am: swap the palette, no filter or overlay (cheap on the Pi) ── */
+  body.night {
+    --chalk: #80878e; --haze: #56616c; --dusk: #46525e; --seam: #263544;
+    --plate: #9aa3a6; --plate-edge: #7f888b;
+    --lane: #a8862e; --verge: #568e70; --signal: #a65f56;
+  }
+  body.night .plate, body.night .badge { background: var(--plate); color: #18222c; }
+  body.night .row.go { background: none; }
+  .say span.lastb { color: var(--lane); font-weight: 700; }
+  .row.none .say span.lastb { color: var(--dusk); }
+
   /* ── Night: real black, dim clock, no polling ── */
   #sleep {
     position: fixed; inset: 0; background: #000; color: #5d6b78; display: none;
@@ -379,6 +390,10 @@
       { id: "checkpoints", label: "Checkpoints", sub: "Woodlands, Tuas" },
       { id: "shuttle", label: "Shuttle", sub: "Condo loop" }
     ],
+    lastBusFromHour: 23,       // last-bus warnings from 11 pm
+    lastBusMs: 24 * 3600000,   // timetable of last buses: once a day
+    lastBusRetryMs: 30 * 60000,
+    nightDim: [23, 1],         // 11 pm–1 am: dimmer colours
     idleReturnMs: 60000,       // on another page, 60 s without a touch returns to the buses
     drivingMemoMs: 2 * 60000   // Roads and Checkpoints share one /api/driving fetch for 2 min
   };
@@ -395,7 +410,8 @@
     weather: null, weatherAt: 0,
     asleep: false, wakeUntil: 0,
     rotatePausedUntil: 0, rotateAt: 0,
-    page: "bus", idleAt: Date.now()
+    page: "bus", idleAt: Date.now(),
+    lastBus: null
   };
   var pollTimer = null, weatherTimer = null;
 
@@ -438,6 +454,48 @@
   }
   function clockText(now) { var t = sgt(now); return hhmm(t.h, t.m).replace(/ (am|pm)$/, ""); }
   function isSleepHour(now) { var h = sgt(now).h; return h >= CONFIG.sleepFromHour && h < CONFIG.sleepToHour; }
+  function isNightDim(now) { var h = sgt(now).h; return h >= CONFIG.nightDim[0] || h < CONFIG.nightDim[1]; }
+  function hourText(h) { return h === 0 ? "midnight" : h === 12 ? "noon" : (h % 12 || 12) + (h < 12 ? " am" : " pm"); }
+
+  // ── Last bus (LTA BusRoutes timetable via /api/lastbus) ────────────────────
+  // A bus service day runs 04:00–03:59 SGT, so 00:30 on Saturday still uses Friday's
+  // weekday timetable, and a "0030" last bus belongs after midnight of that day.
+  var DAY_MS = 86400000, SERVICE_DAY_START_MS = 4 * 3600000;
+  function serviceDayStart(now) {   // absolute ms of SGT midnight that starts this service day
+    return Math.floor((now + SGT_OFFSET_MS - SERVICE_DAY_START_MS) / DAY_MS) * DAY_MS - SGT_OFFSET_MS;
+  }
+  function serviceDay(now) {
+    var dow = new Date(now + SGT_OFFSET_MS - SERVICE_DAY_START_MS).getUTCDay();
+    return dow === 6 ? "sat" : dow === 0 ? "sun" : "wd";
+  }
+  function lastBusFor(stopCode, serviceNo, now) {
+    var stops = state.lastBus && state.lastBus.stops;
+    var svc = stops && stops[stopCode] && stops[stopCode][serviceNo];
+    var t = svc && svc[serviceDay(now)];
+    if (typeof t !== "string" || !/^\d{4}$/.test(t)) return null;
+    var mins = (+t.slice(0, 2)) * 60 + (+t.slice(2));
+    if (mins < 4 * 60) mins += 24 * 60;
+    return serviceDayStart(now) + mins * 60000;
+  }
+  function inLastBusHours(now) { var h = sgt(now).h; return h >= CONFIG.lastBusFromHour || h < 4; }
+  // The live feed wins: an arrival is "the last one" when it is the service's final arrival in
+  // the feed and within 10 min of the timetabled last bus, either side.
+  function isMatchedLast(stopCode, svc, i, now) {
+    if (!inLastBusHours(now) || i < 0 || i !== svc.arrivals.length - 1) return false;
+    var lb = lastBusFor(stopCode, svc.no, now), at = Date.parse(svc.arrivals[i].at);
+    return lb !== null && isFinite(at) && Math.abs(at - lb) <= 10 * 60000;
+  }
+  function timeText(ms) { var t = sgt(ms); return hhmm(t.h, t.m); }
+  // Replaces a row's sub-line late at night, or returns null to keep the normal one.
+  function lastBusNote(stopCode, svc, ti, now) {
+    if (!inLastBusHours(now)) return null;
+    var lb = lastBusFor(stopCode, svc.no, now);
+    if (lb === null) return null;   // no timetable for this service: no guessing
+    if (isMatchedLast(stopCode, svc, ti, now)) return { text: "Last bus tonight, ~" + timeText(Date.parse(svc.arrivals[ti].at)) };
+    if (!svc.arrivals.length && now - lb > 10 * 60000) return { text: "No more buses tonight", gone: true };
+    if (ti >= 0 && lb - now <= 30 * 60000 && lb - now >= -10 * 60000) return { text: "Last bus around " + timeText(lb) + " (timetable)" };
+    return null;
+  }
 
   // ── Bus logic (same rules as backend computeStatus, but aimed at the next catchable bus) ──
   function minutesUntil(iso, now) { var ms = Date.parse(iso); return isFinite(ms) ? (ms - now) / 60000 : null; }
@@ -479,7 +537,7 @@
         var i = targetIndex(svc.arrivals, stop.walk, now);
         if (i < 0) return;
         var a = svc.arrivals[i], m = minutesUntil(a.at, now);
-        list.push({ no: svc.no, stop: stop, bus: m, leave: m - stop.walk, live: a.live });
+        list.push({ no: svc.no, stop: stop, bus: m, leave: m - stop.walk, live: a.live, last: isMatchedLast(stop.code, svc, i, now) });
       });
     });
     return list.sort(function (x, y) { return x.leave - y.leave || x.bus - y.bus; });
@@ -496,7 +554,7 @@
     var leave = Math.floor(best.leave), bus = Math.floor(best.bus);
     var say = leave <= 0 ? "Leave now" : "Leave in " + leave + " min";
     var due = bus <= 0 ? "bus arriving" : "bus in " + (best.live ? "" : "~") + bus + " min";
-    var sub = "<b>" + esc(best.stop.label) + "</b>, " + due;
+    var sub = "<b>" + esc(best.stop.label) + "</b>, " + due + (best.last ? ", this is the last " + esc(best.no) + " tonight" : "");
     var next = all.filter(function (d) { return d.no !== best.no || d.stop !== best.stop; })[0];
     if (next) {
       var nl = Math.floor(next.leave);
@@ -631,12 +689,27 @@
         temp: Math.round(Number(w.temperatureC) || 0),
         rain: Math.max(0, Math.min(100, Math.round(Number(w.rainProbabilityPct) || 0))),
         wet: w.ambiance === "rain",
-        amb: w.ambiance
+        amb: w.ambiance,
+        later: w.rainLater && isFinite(w.rainLater.fromHourSgt) && w.rainLater.fromHourSgt >= 0 && w.rainLater.fromHourSgt < 24
+          ? { hour: Math.floor(w.rainLater.fromHourSgt), pct: Math.round(Number(w.rainLater.pct) || 0) } : null
       };
       state.weatherAt = Date.now();
       renderWeather();
     }).catch(function () { /* keep the last good reading; header stays quiet if there never was one */ })
       .then(function () { weatherTimer = setTimeout(pollWeather, CONFIG.weatherMs); });
+  }
+
+  var lastBusTimer = null;
+  function pollLastBus() {
+    clearTimeout(lastBusTimer);
+    var q = CONFIG.stops.map(function (s) { return s.code; }).join(",");
+    getJson(CONFIG.apiBase + "/lastbus?stops=" + encodeURIComponent(q)).then(function (json) {
+      if (!json || typeof json.stops !== "object" || !json.stops) throw new Error("bad lastbus");
+      state.lastBus = json;
+      lastBusTimer = setTimeout(pollLastBus, CONFIG.lastBusMs);
+    }).catch(function () {   // no warnings without data; try again later
+      lastBusTimer = setTimeout(pollLastBus, CONFIG.lastBusRetryMs);
+    });
   }
 
   // ── Rendering ──────────────────────────────────────────────────────────────
@@ -663,10 +736,13 @@
     var w = state.weather;
     if (!w) { els.weather.innerHTML = ""; return; }
     var umbrella = w.wet || w.rain >= 50;
-    els.weather.className = umbrella ? "wet" : "";
-    var icon = w.wet ? "rain" : w.amb === "sunny" ? "sunny" : "cloudy";
+    // Rain later: only while that hour is still ahead (the reading can be up to 10 min old).
+    var ahead = w.later ? (w.later.hour - sgt(Date.now()).h + 24) % 24 : 0;
+    var later = !umbrella && w.later && ahead >= 1 && ahead <= 13;
+    els.weather.className = umbrella || later ? "wet" : "";
+    var icon = w.wet || later ? "rain" : w.amb === "sunny" ? "sunny" : "cloudy";
     els.weather.innerHTML = '<svg aria-hidden="true"><use href="#wx-' + icon + '"/></svg><div><b>' + w.temp + "°</b><span>" +
-      (umbrella ? "Take an umbrella, " + w.rain + "% rain" : w.rain + "% chance of rain") + "</span></div>";
+      (umbrella ? "Take an umbrella, " + w.rain + "% rain" : later ? "Rain likely from " + hourText(w.later.hour) : w.rain + "% chance of rain") + "</span></div>";
   }
 
   function sortKey(svc, walk, now) {
@@ -738,6 +814,13 @@
       var cls = "row " + (status || "none");
       if (ref.last.cls !== cls) { ref.row.className = cls; ref.last.cls = cls; }
       var msg = instruction(status, target && target.at, walk, now, ti > 0 ? wholeMinutes(arr[ti - 1].at, now) : null, target && target.live);
+      var note = lastBusNote(state.active, ref.svc, ti, now);
+      if (note) {
+        msg.sub = note.text;
+        if (note.gone) { msg.say = "Done for tonight"; }
+      }
+      var subCls = note ? "lastb" : "";
+      if (ref.last.subCls !== subCls) { ref.sub.className = subCls; ref.last.subCls = subCls; }
       put(ref, "say", ref.say, msg.say);
       put(ref, "sub", ref.sub, msg.sub);
       ref.times.forEach(function (cell, i) {
@@ -756,6 +839,8 @@
     var c = clockText(now);
     if (c !== lastClock) { els.clock.textContent = c; els.sleepClock.textContent = c; lastClock = c; }
     if (state.asleep) return;
+    var night = isNightDim(now);
+    if (night !== state.night) { state.night = night; document.body.classList.toggle("night", night); }
 
     if (state.page !== "bus" && now - state.idleAt >= CONFIG.idleReturnMs) {
       state.rotatePausedUntil = 0;
@@ -1210,13 +1295,15 @@
   state.asleep = isSleepHour(Date.now());
   document.body.classList.toggle("asleep", state.asleep);
   if (!state.asleep) { pollAll(); pollWeather(); }
+  pollLastBus();
   tick();
   setInterval(tick, 1000);
 
   // For tests only.
   window.__busBuddyLite = { statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, shuttleText: shuttleText,
                             isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state,
-                            showPage: showPage, getDriving: getDriving, PAGES: PAGES, photoTimeSgt: photoTimeSgt, shuttleState: shuttleState };
+                            showPage: showPage, getDriving: getDriving, PAGES: PAGES, photoTimeSgt: photoTimeSgt, shuttleState: shuttleState,
+                            lastBusFor: lastBusFor, isNightDim: isNightDim, serviceDay: serviceDay };
 })();
 </script>
 </body>
