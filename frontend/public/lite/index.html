@@ -243,6 +243,7 @@
   .trains { display: flex; flex-direction: column; min-height: 100%; }
   .line { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--verge); color: var(--black); font-weight: 700; }
   .line b { font: 400 25px/1 var(--display); white-space: nowrap; }
+  .line:not(.bad) span { margin-left: auto; } .line span b { font-size: 21px; }
   .line.bad { background: var(--signal); } .line.unk { background: var(--seam); color: var(--chalk); }
   .stns { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
   .stn { display: flex; flex-direction: column; padding: 12px 12px 8px; border-right: 2px solid var(--tar-2); min-width: 0; }
@@ -257,6 +258,7 @@
   .fc i { flex: 1; height: 30%; border-radius: 2px; background: var(--verge); }
   .fc i.moderate { height: 62%; background: var(--lane); } .fc i.high { height: 100%; background: var(--signal); } .fc i.unknown { background: var(--seam); }
   .fcT { display: flex; justify-content: space-between; font-size: 12px; color: var(--haze); margin-top: 3px; }
+  .lta { padding: 8px 16px; background: var(--pave); color: var(--ink); font-size: 14px; line-height: 1.3; max-height: 72px; overflow-y: auto; }
   .taxi { padding: 9px 16px; background: var(--tar-2); color: var(--haze); font-size: 15px; }
   .taxi b { color: var(--chalk); }
 
@@ -985,7 +987,7 @@
     if (!rowRefs.length) return;
     laneW = rowRefs[0].lane.clientWidth;
     var h = rowRefs[0].lane.clientHeight;
-    unit = Math.max(0.9, Math.min(2.1, h * 0.76 / 43, laneW / 330));
+    unit = Math.max(0.9, Math.min(2.1, h * 0.76 / 43, laneW / 440));
     rowRefs.forEach(function (ref) {
       ref.lane.style.setProperty("--wx", Math.round(laneX(walk, usable())) + "px");
       ref.vehs.forEach(function (v, i) {
@@ -1550,8 +1552,9 @@
              nearIsOurs: near === n - 1, atStart: best.i === 0 && best.t < 0.05 };
   }
   function whereText(stopCode, no, arrival, now) {
-    if (!arrival.live) return "No GPS yet, timetable only";
     var route = routeFor(stopCode, no, arrival);
+    // Buses get a GPS fix only once they leave the terminal, so near a terminal there never is one.
+    if (!arrival.live) return route && route.path.length <= 2 ? "By timetable, starts " + (route.path.length < 2 ? "here" : "next door") : "No GPS yet, by timetable";
     if (!route) return "";
     if (route.path.length < 2) return "Starts from this stop";
     var p = locate(route, arrival, now);
@@ -1629,7 +1632,7 @@
       var html = "", style = state.dark ? "Night" : "Default";
       for (var tx = Math.floor(f.x / 256); tx * 256 < f.x + W; tx++) for (var ty = Math.floor(f.y / 256); ty * 256 < f.y + H; ty++)
         html += '<img alt="" draggable="false" src="https://www.onemap.gov.sg/maps/tiles/' + style + "/" + z + "/" + tx + "/" + ty + '.png" style="left:' + (tx * 256 - f.x) + "px;top:" + (ty * 256 - f.y) + 'px" onerror="this.remove()">';
-      html += '<svg class="over" aria-hidden="true"></svg><div class="mk home"><i>You</i></div><div class="mk bus"><i></i></div>' +
+      html += '<svg class="over" aria-hidden="true"></svg><div class="mk home"><i>Your stop</i></div><div class="mk bus"><i></i></div>' +
         '<a class="credit" href="https://www.onemap.gov.sg/" target="_blank" rel="noopener">OneMap © Singapore Land Authority</a>';
       el.innerHTML = html;
     }
@@ -1670,7 +1673,8 @@
     var dest = stopInfo(a.dest);
     q(".tHead p").innerHTML = "<b>" + esc(t.stop.label) + "</b>" + (dest ? "to " + esc(dest.name) : "");
     q(".tBig").textContent = m <= 0 ? "Arriving" : (a.live ? "" : "~") + m + " min";
-    q(".tNear").innerHTML = !a.live ? "LTA has no GPS for this bus yet, so this is the timetable."
+    q(".tNear").innerHTML = !a.live ? (route && route.path.length <= 2 ? "Its route starts " + (route.path.length < 2 ? "at this stop" : "one stop before yours") + ", so there's no GPS until it sets off. This is the timetable time."
+      : "LTA has no GPS for this bus yet, so this is the timetable time.")
       : !pos ? (route && route.path.length < 2 ? "This is the first stop on its route." : route ? "On its way, but not on the usual route yet." : "Finding it on the map")
       : pos.atStart ? "Waiting to start at <b>" + esc(pos.near) + "</b>"
       : (pos.nearIsOurs ? "Almost at your stop" : "Now near <b>" + esc(pos.near) + "</b>") + ", " + distText(pos.metres) + " away";
@@ -1789,8 +1793,9 @@
     }
     var al = d.alerts, bad = al && al.disrupted;
     var words = { low: "Plenty of space", moderate: "Getting busy", high: "Packed", unknown: "No reading now" };
+    var taxi = typeof d.taxisWithin1km === "number" ? "<b>" + d.taxisWithin1km + "</b> free taxi" + (d.taxisWithin1km === 1 ? "" : "s") + " within 1 km of home" : "";
     var html = '<div class="trains"><p class="line' + (bad ? " bad" : al ? "" : " unk") + '"><b>' + (bad ? "Train disruption" : al ? "Trains running normally" : "No word from LTA on delays") + "</b><span>" +
-      (bad ? esc((al.lines.length ? al.lines.join(", ") + ". " : "") + (al.message || "Check with staff before you go.")) : "") + '</span></p><div class="stns">';
+      (bad ? esc((al.lines.length ? al.lines.join(", ") + ". " : "") + (al.message || "Check with staff before you go.")) : taxi) + '</span></p><div class="stns">';
     CONFIG.stations.forEach(function (s) {
       var st = d.stations.filter(function (x) { return x.code === s.code; })[0] || { now: "unknown", forecast: [] };
       var fc = Array.isArray(st.forecast) ? st.forecast : [], f0 = fc[0], f1 = fc[fc.length - 1];
@@ -1799,7 +1804,11 @@
         '<p class="lv">' + (words[st.now] || words.unknown) + "</p>" +
         (fc.length > 1 ? '<div class="fc" role="img" aria-label="Forecast: ' + esc(fc.map(function (x) { return t(x) + " " + x.level; }).join(", ")) + '">' + fc.map(function (x) { return '<i class="' + esc(x.level) + '"></i>'; }).join("") + '</div><p class="fcT"><span>' + t(f0) + "</span><span>" + t(f1) + "</span></p>" : "") + "</div>";
     });
-    html += '</div><p class="taxi">' + (typeof d.taxisWithin1km === "number" ? "<b>" + d.taxisWithin1km + " free taxi" + (d.taxisWithin1km === 1 ? "" : "s") + "</b> within 1 km of home right now" : "Taxi positions aren't available right now") + "</p></div>";
+    html += "</div>";
+    // LTA also uses this feed for bus diversions while the trains are fine.
+    if (al && !bad && al.message) html += '<p class="lta"><b>LTA notice</b> ' + esc(al.message.replace(/^\d{2}\/\d{2}\/\d{4} (\d{2}:\d{2})-/, "$1: ")) + "</p>";
+    if (bad) html += '<p class="taxi">' + taxi + "</p>";
+    html += "</div>";
     el.innerHTML = html;
   }
   PAGES.trains = { enter: renderTrains, leave: function () { pageEl("trains").innerHTML = ""; }, tick: function () {} };
