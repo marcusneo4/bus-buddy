@@ -135,7 +135,13 @@
   .road1 { display: flex; flex-direction: column; min-height: 100%; }
   .axis { flex: none; height: 24px; margin-left: var(--left); position: relative; color: var(--haze); font-size: 13px; background: var(--tar-2); }
   .axis span { position: absolute; top: 3px; white-space: nowrap; }
-  .axis .walk { top: 2px; padding: 1px 8px; border-radius: 6px; background: var(--lane); color: var(--black); font-weight: 700; transform: translateX(-100%); }
+  .axis .walk { top: 2px; padding: 1px 8px; border-radius: 6px; background: var(--lane); color: var(--black); font-size: 13px; line-height: 1.3; font-weight: 700; transform: translateX(-100%); position: absolute; white-space: nowrap; display: flex; align-items: center; gap: 4px; z-index: 2; }
+  .axis .walk::after { content: ""; position: absolute; inset: -11px -8px; }
+  .axis .walk svg { width: 11px; height: 11px; }
+  .axis.edit { height: 50px; margin-left: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--lane); color: var(--black); font-size: 16px; }
+  .axis.edit p { font-weight: 700; padding: 0 6px; } .axis.edit b { display: inline-block; min-width: 74px; font: 400 25px/1 var(--display); text-align: center; }
+  .axis.edit button { min-width: 48px; height: 44px; border-radius: 10px; background: var(--black); color: #fff; font-weight: 700; }
+  .axis.edit button:last-child { padding: 0 14px; background: #fff; color: var(--black); }
   .row { flex: 1 1 0; min-height: 46px; max-height: 190px; display: flex; width: 100%; text-align: left; cursor: pointer; }
   .cell { width: var(--left); flex: none; display: flex; align-items: center; gap: 11px; padding: 0 10px; border-bottom: 2px solid var(--pave-2); }
   .say { min-width: 0; }
@@ -229,13 +235,21 @@
   .ladder li.here svg { transform: scaleX(-1); position: absolute; left: 9px; width: 24px; height: 12px; z-index: 1; color: var(--black); }
   .ladder li.home { font-weight: 700; }
   .ladder li.home::after { background: var(--lane); left: 11px; width: 20px; height: 20px; }
-  .map { position: relative; overflow: hidden; background: var(--pave-2); }
+  .mapBox { position: relative; min-width: 0; }
+  .map { position: absolute; inset: 0; overflow: hidden; background: var(--pave-2); }
+  .zoom { position: absolute; right: 8px; top: 8px; z-index: 3; min-height: 44px; padding: 0 14px; border-radius: 10px; background: var(--ink); color: var(--pave); font-weight: 700; font-size: 15px; box-shadow: 0 0 0 3px rgba(255,255,255,.55); }
+  .over .rt { fill: none; stroke: #7d8a93; stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; }
+  .over .rt.edge { stroke: #fff; stroke-width: 8; } .over .rt.on { stroke: #2f8f16; stroke-width: 7; } .over .rt.edge.on { stroke: #16201c; stroke-width: 12; }
+  .over circle { fill: #fff; stroke: #16201c; stroke-width: 2.5; }
+  .dark .over .rt { stroke: #a9b6c6; } .dark .over .rt.edge { stroke: #10151f; } .dark .over .rt.on { stroke: #74dd80; } .dark .over .rt.edge.on { stroke: #0a0e16; }
+  .mk.other i { background: #fff; font-size: 14px; padding: 3px 6px 2px; box-shadow: 0 0 0 2px var(--black); } .mk.bus:not(.other) { z-index: 2; }
   .map img { position: absolute; width: 256px; height: 256px; max-width: none; }
   .map svg.over { position: absolute; inset: 0; width: 100%; height: 100%; }
   .mk { position: absolute; left: 0; top: 0; transition: transform .8s ease-out; }
   .mk i { position: absolute; transform: translate(-50%, -100%); font: 400 19px/1 var(--display); padding: 5px 9px 4px; border-radius: 9px; background: var(--bus); color: var(--black); box-shadow: 0 0 0 3px var(--black); white-space: nowrap; margin-top: -9px; }
   .mk i::after { content: ""; position: absolute; left: 50%; bottom: -11px; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--black); border-bottom: 0; }
-  .mk.home i { background: var(--lane); }
+  .mk.home i { background: var(--lane); transform: translate(-50%, 0); margin-top: 13px; font-size: 17px; }
+  .mk.home i::after { bottom: auto; top: -11px; border: 7px solid transparent; border-bottom-color: var(--black); border-top: 0; }
   .credit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px; background: rgba(255,255,255,.85); color: #16201c; }
   .map .none { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-2); font-size: 16px; }
 
@@ -410,7 +424,7 @@
     .tab { flex: 1 0 auto; font-size: 14px; padding-left: 10px; padding-right: 10px; }
     .fresh { display: none; } .fresh.warn { display: flex; order: -1; }
     .fresh.warn #refresh { display: none; }
-    .axis { margin-left: 0; }
+    .axis { margin-left: 0; } .axis.edit p span { display: none; }
     .row { flex-direction: column; min-height: 118px; max-height: none; flex: 0 0 auto; }
     .cell { width: 100%; padding: 7px 12px; border: 0; }
     .say { flex: 1; }
@@ -421,7 +435,7 @@
     .cell { background: var(--pave); }
     .track { display: flex; flex-direction: column; height: auto; }
     .tBtns { margin-top: 4px; }
-    .map { order: 1; height: 250px; flex: none; }
+    .mapBox { order: 1; height: 320px; flex: none; }
     .ladder { order: 2; } .ladder li { min-height: 40px; font-size: 15px; }
     .stns { grid-template-columns: 1fr 1fr; } .stn { border-bottom: 2px solid var(--tar-2); min-height: 210px; }
     .line { flex-wrap: wrap; gap: 2px 12px; }
@@ -452,6 +466,7 @@
   <symbol id="i-cam" viewBox="0 0 24 24"><path d="M9 4.500h6L16.800 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3.200zM12 9a4.300 4.300 0 1 0 0 8.600A4.300 4.300 0 0 0 12 9z" fill="currentColor" fill-rule="evenodd"/></symbol>
   <symbol id="i-loop" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="17.800" cy="6.200" r="3.400" fill="currentColor"/></symbol>
   <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.200-5.100M19.500 3v5h-5" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 12 12"><path d="M8.300 1.200l2.500 2.500-6.600 6.600-3.200.700.700-3.200z" fill="currentColor"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 4.500L7.500 12l7.500 7.500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
@@ -513,11 +528,14 @@
     sleepToHour: 7,            // … to 7 am (Singapore time)
     wakeMs: 3 * 60000,         // tap-to-wake lasts 3 min
     longPressMs: 600,          // hold a row this long to pin/unpin it
+    // Walks are measured along paths from the block at Varsity Park, at 4.5 km/h plus a minute for the
+    // lift: 210 m by the side gate, 500 m over the bridge, 330 m and 390 m by the main gate.
+    // Tap the yellow "min walk" label on the board to change one; it is kept on that device.
     stops: [
       { code: "16131", label: "Opp Kent Ridge Ter", short: "Opp KR Ter",  walk: 4 },
       { code: "16009", label: "Kent Ridge Ter",     short: "KR Terminal", walk: 8 },
-      { code: "17019", label: "Varsity Pk",         short: "Varsity Pk",  walk: 8 },
-      { code: "17011", label: "Opp Varsity Pk",     short: "Opp Varsity", walk: 8 }
+      { code: "17019", label: "Varsity Pk",         short: "Varsity Pk",  walk: 6 },
+      { code: "17011", label: "Opp Varsity Pk",     short: "Opp Varsity", walk: 7 }
     ],
     shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20 },
     // The bus board is always home; the other pages return to it when left alone.
@@ -572,16 +590,20 @@
   document.documentElement.style.setProperty("--rotate-ms", CONFIG.rotateMs + "ms");
 
   function loadSaved() {
-    var out = { active: CONFIG.stops[0].code, pinned: [] };
+    var out = { active: CONFIG.stops[0].code, pinned: [], walk: {} };
     try {
       var raw = JSON.parse(localStorage.getItem(STORE) || "{}");
       if (raw && stopIndex(raw.active) !== -1) out.active = raw.active;
       if (raw && Array.isArray(raw.pinned)) out.pinned = raw.pinned.filter(function (x) { return typeof x === "string"; });
+      CONFIG.stops.forEach(function (s) {
+        var w = raw && raw.walk && raw.walk[s.code];
+        if (typeof w === "number" && w >= 1 && w <= 30) s.walk = out.walk[s.code] = w;
+      });
     } catch (e) { /* private mode or bad JSON */ }
     return out;
   }
   function persist() {
-    try { localStorage.setItem(STORE, JSON.stringify({ active: state.active, pinned: state.pinned })); } catch (e) {}
+    try { localStorage.setItem(STORE, JSON.stringify({ active: state.active, pinned: state.pinned, walk: saved.walk })); } catch (e) {}
   }
   function stopIndex(code) {
     for (var i = 0; i < CONFIG.stops.length; i++) if (CONFIG.stops[i].code === code) return i;
@@ -955,7 +977,9 @@
     }
     var now = Date.now(), walk = stopByCode(code).walk, road = document.createElement("div");
     road.className = "road1";
-    road.innerHTML = '<div class="axis" aria-hidden="true"><span class="walk">' + walk + " min walk</span>" +
+    road.innerHTML = state.walkEdit
+      ? '<div class="axis edit"><button type="button" data-w="-1" aria-label="One minute less">−</button><p>My walk <span>to this stop</span> <b>' + walk + ' min</b></p><button type="button" data-w="1" aria-label="One minute more">+</button><button type="button" data-w="0">Done</button></div>'
+      : '<div class="axis"><button type="button" class="walk" data-w="edit" aria-label="' + walk + ' min walk. Change it">' + walk + ' min walk <svg aria-hidden="true"><use href="#i-pen"/></svg></button>' +
       [15, 20, 30].map(function (m) { return '<span data-m="' + m + '">' + m + "</span>"; }).join("") + "</div>";
     sortedServices(entry.services, now).forEach(function (svc) {
       var row = document.createElement("button");
@@ -997,6 +1021,7 @@
     });
     var axis = els.list.querySelector(".axis"), wx = laneX(walk, usable());
     var label = axis.querySelector(".walk");
+    if (!label) return;
     label.style.left = Math.max(label.offsetWidth, wx) + "px";
     Array.prototype.forEach.call(axis.querySelectorAll("[data-m]"), function (s) { s.style.left = (laneX(+s.getAttribute("data-m"), usable()) + 4) + "px"; });
   }
@@ -1108,6 +1133,7 @@
     state.rotateAt = now + CONFIG.rotateMs;
     if (code !== state.active) {
       state.active = code;
+      state.walkEdit = false;
       persist();
       els.list.scrollTop = 0;
     }
@@ -1581,7 +1607,8 @@
     var svc = entry && entry.services.filter(function (s) { return s.no === no; })[0];
     if (!svc || !svc.arrivals.length) return;
     var i = Math.max(0, targetIndex(svc.arrivals, stopByCode(stopCode).walk, Date.now()));
-    track.stop = stopCode; track.no = no; track.at = at || Date.parse(svc.arrivals[i].at); track.key = "";
+    track.stop = stopCode; track.no = no; track.at = at || Date.parse(svc.arrivals[i].at); track.key = ""; track.whole = false;
+    loadShapes();
     if (state.page === "track") renderTrack(Date.now()); else showPage("track", true);
     if (Date.now() - state.lastSuccess > CONFIG.trackPollMs) pollAll(); else schedule(CONFIG.trackPollMs);
   }
@@ -1611,46 +1638,120 @@
     var n = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180);
     return { x: (lon + 180) / 360 * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n };
   }
-  function drawMap(el, route, a, no) {
-    var home = stopInfo(track.stop), W = el.clientWidth, H = el.clientHeight;
-    if (!home || !W || !H) { el.innerHTML = '<p class="none">The map appears once the route has loaded.</p>'; el.setAttribute("data-k", ""); return; }
-    var pts = a.lat === null ? [home] : [home, { lat: a.lat, lon: a.lon }], z = 17, box;
-    for (; z > 11; z--) {
-      box = pts.map(function (p) { return world(p.lat, p.lon, z); });
-      if (Math.abs(box[0].x - box[box.length - 1].x) < W - 110 && Math.abs(box[0].y - box[box.length - 1].y) < H - 110) break;
+  // The road each service really takes. Route lines ship with the page (route-shapes.json);
+  // this lines the stops up with the line so it can be split at the bus and at your stop.
+  var shapes = { data: null, asked: false, fit: {} };
+  function loadShapes() {
+    if (shapes.asked) return;
+    shapes.asked = true;
+    getJson("/lite/route-shapes.json").then(function (d) { shapes.data = d.shapes; track.key = ""; if (state.page === "track") renderTrack(Date.now()); },
+      function () { shapes.asked = false; });   // dots only until it loads
+  }
+  function decodeLine(str) {   // Google encoded polyline, with long straights split every 50 m
+    var out = [], i = 0, v = [0, 0], prev = null;
+    while (i < str.length) {
+      for (var k = 0; k < 2; k++) {
+        var shift = 0, n = 0, b;
+        do { b = str.charCodeAt(i++) - 63; n |= (b & 31) << shift; shift += 5; } while (b >= 32);
+        v[k] += n & 1 ? ~(n >> 1) : n >> 1;
+      }
+      var p = { lat: v[0] / 1e5, lon: v[1] / 1e5 };
+      if (prev) {
+        var parts = Math.ceil(metres(prev, p) / 50);
+        for (var q = 1; q < parts; q++) out.push({ lat: prev.lat + (p.lat - prev.lat) * q / parts, lon: prev.lon + (p.lon - prev.lon) * q / parts });
+      }
+      out.push(p); prev = p;
     }
-    if (a.lat === null) z = 16;
-    // Keep the frame still while the bus stays inside it; reframe only when it has to.
-    var f = track.frame;
-    var inside = f && f.z === z && f.W === W && f.H === H && f.stop === track.stop && f.dark === state.dark && box.every(function (p) {
-      return p.x - f.x > 50 && p.x - f.x < W - 50 && p.y - f.y > 50 && p.y - f.y < H - 12;
+    return out;
+  }
+  function metres(a, b) { var y = (a.lat - b.lat) * 110574, x = (a.lon - b.lon) * 111290; return Math.sqrt(x * x + y * y); }
+  // Best in-order match of stops to points on the line (in order, so loops and there-and-back roads work).
+  function alignStops(line, stops) {
+    var n = line.length, m = stops.length, prev = null, from = [];
+    if (n < m) return null;
+    for (var s = 0; s < m; s++) {
+      var cur = new Array(n), back = new Array(n), best = Infinity, bi = -1;
+      for (var i = 0; i < n; i++) {
+        if (s && i && prev[i - 1] < best) { best = prev[i - 1]; bi = i - 1; }
+        cur[i] = (s ? best : 0) + Math.min(400, metres(line[i], stops[s]));
+        back[i] = bi;
+      }
+      prev = cur; from.push(back);
+    }
+    var end = 0;
+    for (var e = 1; e < n; e++) if (prev[e] < prev[end]) end = e;
+    var idx = [end];
+    for (var t = m - 1; t > 0; t--) idx.unshift(from[t][idx[0]]);
+    return { line: line, idx: idx, err: prev[end] / m };
+  }
+  function shapeFor(no, stopCode, route) {
+    if (!route || !shapes.data || !shapes.data[no]) return null;
+    var key = [no, stopCode, route.dir, route.visit].join("|");
+    if (key in shapes.fit) return shapes.fit[key];
+    var stops = route.path.concat(route.ahead).map(stopInfo);
+    if (stops.some(function (x) { return !x; })) return null;
+    var best = null;
+    shapes.data[no].forEach(function (str) {
+      var f = alignStops(decodeLine(str), stops);
+      if (f && (!best || f.err < best.err)) best = f;
     });
-    if (!inside || !el.querySelector(".mk")) {
-      box = pts.map(function (p) { return world(p.lat, p.lon, z); });
-      var cx = (box[0].x + box[box.length - 1].x) / 2, cy = (box[0].y + box[box.length - 1].y) / 2 - 14;
-      f = track.frame = { z: z, W: W, H: H, stop: track.stop, dark: state.dark, x: Math.round(cx - W / 2), y: Math.round(cy - H / 2) };
-      var html = "", style = state.dark ? "Night" : "Default";
-      for (var tx = Math.floor(f.x / 256); tx * 256 < f.x + W; tx++) for (var ty = Math.floor(f.y / 256); ty * 256 < f.y + H; ty++)
-        html += '<img alt="" draggable="false" src="https://www.onemap.gov.sg/maps/tiles/' + style + "/" + z + "/" + tx + "/" + ty + '.png" style="left:' + (tx * 256 - f.x) + "px;top:" + (ty * 256 - f.y) + 'px" onerror="this.remove()">';
-      html += '<svg class="over" aria-hidden="true"></svg><div class="mk home"><i>Your stop</i></div><div class="mk bus"><i></i></div>' +
+    // A line that misses the stops is out of date: better dots alone than a wrong road.
+    return (shapes.fit[key] = best && best.err < 60 ? best : null);
+  }
+
+  function drawMap(el, route, t, pos) {
+    var a = t.a, no = t.svc.no, home = stopInfo(track.stop), W = el.clientWidth, H = el.clientHeight;
+    if (!home || !W || !H) { el.innerHTML = '<p class="none">The map appears once the route has loaded.</p>'; return; }
+    var shape = shapeFor(no, track.stop, route), hasBus = a.lat !== null, whole = track.whole && !!route;
+    // What has to fit: the whole route, or just the stretch between the bus and your stop.
+    var here = null, last = route ? route.path.length - 1 : 0;
+    if (shape && hasBus && pos) {
+      for (var i = shape.idx[pos.next - 1]; i <= shape.idx[pos.next]; i++) if (here === null || metres(shape.line[i], a) < metres(shape.line[here], a)) here = i;
+    }
+    var stretch = here !== null ? shape.line.slice(here, shape.idx[last] + 1) : [];
+    var must = whole ? (shape ? shape.line : route.path.concat(route.ahead).map(stopInfo).filter(Boolean)) : [home].concat(hasBus ? [a] : [], stretch);
+    if (!hasBus && !whole && shape) must = [home].concat(shape.line.slice(shape.idx[Math.max(0, last - 2)], shape.idx[last] + 1));
+    var bounds = function (z) {
+      var b = [Infinity, Infinity, -Infinity, -Infinity];
+      must.forEach(function (p) { var w = world(p.lat, p.lon, z); b = [Math.min(b[0], w.x), Math.min(b[1], w.y), Math.max(b[2], w.x), Math.max(b[3], w.y)]; });
+      return b;
+    };
+    var z = 17, box = bounds(z);
+    while (z > 10 && (box[2] - box[0] > W - 90 || box[3] - box[1] > H - 112)) box = bounds(z -= 0.25);
+    // Keep the frame still while everything stays inside it; reframe only when it has to.
+    var f = track.frame, id = [z, W, H, track.stop, no, state.dark, whole].join("|");
+    if (!f || f.id !== id || !el.querySelector(".mk") || box[0] - f.x < 30 || box[1] - f.y < 38 || box[2] - f.x > W - 30 || box[3] - f.y > H - 38) {
+      f = track.frame = { id: id, z: z, x: Math.round((box[0] + box[2] - W) / 2), y: Math.round((box[1] + box[3] - H) / 2) };
+      // Quarter zoom steps: tiles from the nearest whole level, drawn slightly larger or smaller.
+      var html = "", style = state.dark ? "Night" : "Default", tz = Math.round(z), T = 256 * Math.pow(2, z - tz);
+      for (var tx = Math.floor(f.x / T); tx * T < f.x + W; tx++) for (var ty = Math.floor(f.y / T); ty * T < f.y + H; ty++)
+        html += '<img alt="" draggable="false" src="https://www.onemap.gov.sg/maps/tiles/' + style + "/" + tz + "/" + tx + "/" + ty + '.png" style="left:' + (tx * T - f.x).toFixed(1) + "px;top:" + (ty * T - f.y).toFixed(1) + "px;width:" + (T + 0.6).toFixed(1) + "px;height:" + (T + 0.6).toFixed(1) + 'px" onerror="this.remove()">';
+      el.innerHTML = html + '<svg class="over" aria-hidden="true"></svg><div class="mk home"><i>Your stop</i></div><div class="buses"></div>' +
         '<a class="credit" href="https://www.onemap.gov.sg/" target="_blank" rel="noopener">OneMap © Singapore Land Authority</a>';
-      el.innerHTML = html;
     }
-    var xy = function (p) { var w = world(p.lat, p.lon, f.z); return [w.x - f.x, w.y - f.y]; };
-    if (route) {
-      el.querySelector("svg.over").innerHTML = route.path.map(stopInfo).filter(Boolean).map(function (s) {
-        var p = xy(s);
-        return p[0] < -9 || p[1] < -9 || p[0] > W + 9 || p[1] > H + 9 ? "" : '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="5" fill="#fff" stroke="#16201c" stroke-width="2.500"/>';
-      }).join("");
-    }
-    var h = xy(home), bus = el.querySelector(".mk.bus");
-    el.querySelector(".mk.home").style.transform = "translate(" + h[0].toFixed(1) + "px," + h[1].toFixed(1) + "px)";
-    bus.hidden = a.lat === null;
-    if (a.lat !== null) {
-      var b = xy({ lat: a.lat, lon: a.lon });
-      bus.firstChild.textContent = no;
-      bus.style.transform = "translate(" + b[0].toFixed(1) + "px," + b[1].toFixed(1) + "px)";
-    }
+    var xy = function (p) { var w = world(p.lat, p.lon, f.z); return [(w.x - f.x).toFixed(1), (w.y - f.y).toFixed(1)]; };
+    var line = function (pts, cls) { return pts.length > 1 ? '<polyline class="' + cls + '" points="' + pts.map(function (p) { return xy(p).join(","); }).join(" ") + '"/>' : ""; };
+    var svg = "";
+    if (shape) svg += line(shape.line, "rt edge") + line(shape.line, "rt") + line(stretch, "rt edge on") + line(stretch, "rt on");
+    if (route) svg += route.path.concat(route.ahead).map(function (c, k) {
+      var s = stopInfo(c), p = s && xy(s);
+      var coming = pos && k >= pos.next && k <= last && !whole, ends = !k || k === last || k === last + route.ahead.length;
+      if (!p || (f.z < 14 && !coming && !ends)) return "";   // zoomed out: only the stops that matter
+      return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (f.z < 15 ? 4 : 5) + '"/>';
+    }).join("");
+    el.querySelector("svg.over").innerHTML = svg;
+    var move = function (node, p) { var q = xy(p); node.style.transform = "translate(" + q[0] + "px," + q[1] + "px)"; };
+    move(el.querySelector(".mk.home"), home);
+    // One pin per tracked bus on the whole route; only the chosen one up close.
+    var list = t.svc.arrivals.filter(function (x) { return x.lat !== null && (whole || x === a); }), wrap = el.querySelector(".buses");
+    while (wrap.children.length < list.length) { var d = document.createElement("div"); d.className = "mk bus"; d.innerHTML = "<i></i>"; wrap.appendChild(d); }
+    while (wrap.children.length > list.length) wrap.removeChild(wrap.lastChild);
+    list.forEach(function (x, k) {
+      var node = wrap.children[k];
+      node.className = "mk bus" + (x === a ? "" : " other");
+      node.firstChild.textContent = whole ? Math.max(0, wholeMinutes(x.at, Date.now())) + " min" : no;
+      move(node, x);
+    });
   }
 
   function renderTrack(now) {
@@ -1661,7 +1762,7 @@
       el.innerHTML = '<div class="track"><div class="tInfo"><div class="tHead"><button class="back" type="button" aria-label="Back to the board"><svg><use href="#i-back"/></svg></button><span class="plate"></span><p></p></div>' +
         '<p class="tBig"></p><p class="tNear"></p><div class="tWhich"></div><p class="tFacts"></p>' +
         '<div class="tBtns"><button class="bell" type="button"><svg aria-hidden="true"><use href="#i-bell"/></svg><span></span></button><button class="pin" type="button"></button></div></div>' +
-        '<ol class="ladder"></ol><div class="map"></div></div>';
+        '<ol class="ladder"></ol><div class="mapBox"><div class="map"></div><button class="zoom" type="button"></button></div></div>';
       track.frame = null; track.key = "";
     }
     var q = function (s) { return el.querySelector(s); };
@@ -1686,17 +1787,21 @@
     var bell = q(".bell");
     bell.disabled = leave <= 0 && !belled;
     bell.setAttribute("aria-pressed", String(belled));
-    bell.lastChild.textContent = leave < 0 ? "Too close to catch" : belled ? "Bell set, in " + Math.max(0, leave) + " min" : leave === 0 ? "Leave now" : "Ring when I should go";
+    bell.lastChild.textContent = leave < 0 ? "Too close to catch" : belled ? "Bell set, in " + Math.max(0, leave) + " min" : leave === 0 ? "Leave now" : "Ring when to go";
     var pinned = state.pinned.indexOf(t.svc.no) !== -1, pin = q(".pin");
     pin.textContent = pinned ? "Pinned" : "Pin " + t.svc.no;
     pin.setAttribute("aria-pressed", String(pinned));
     q(".ladder").innerHTML = ladderHtml(route, pos);
-    drawMap(q(".map"), route, a, t.svc.no);
+    var zoom = q(".zoom");
+    zoom.textContent = track.whole ? "Just my bus" : "Whole route";
+    zoom.hidden = !route;
+    drawMap(q(".map"), route, t, pos);
   }
   pageEl("track").addEventListener("click", function (e) {
     var b = e.target.closest ? e.target.closest("button") : null;
     if (!b) return;
     if (b.classList.contains("back")) return showPage("bus", true);
+    if (b.classList.contains("zoom")) { track.whole = !track.whole; track.key = ""; return renderTrack(Date.now()); }
     if (b.classList.contains("pin")) return togglePin(track.no);
     if (b.hasAttribute("data-at")) { track.at = +b.getAttribute("data-at"); renderTrack(Date.now()); return; }
     if (b.classList.contains("bell")) {
@@ -1843,6 +1948,15 @@
   }
   ["pointerup", "pointercancel", "pointerleave", "pointermove"].forEach(function (t) { els.list.addEventListener(t, cancelPress); });
   els.list.addEventListener("click", function (e) {
+    var w = e.target.closest ? e.target.closest("[data-w]") : null;
+    if (w) {
+      var by = w.getAttribute("data-w"), stop = stopByCode(state.active);
+      state.rotatePausedUntil = Date.now() + CONFIG.rotatePauseMs;
+      if (by === "edit" || by === "0") state.walkEdit = by === "edit";
+      else { stop.walk = Math.max(1, Math.min(30, stop.walk + Number(by))); saved.walk[stop.code] = stop.walk; persist(); }
+      renderTabs(); renderList(); renderHero(Date.now());
+      return;
+    }
     var row = e.target.closest ? e.target.closest(".row") : null;
     if (!row) return;
     if (justPinned) { justPinned = false; return; }   // that was a long press, not a tap
@@ -1907,7 +2021,7 @@
   setInterval(tick, 1000);
 
   // For tests only.
-  window.__busBuddyLite = { statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, locate: locate, routeFor: routeFor, whereText: whereText, openTrack: openTrack, checkBell: checkBell,
+  window.__busBuddyLite = { shapeFor: shapeFor, statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, locate: locate, routeFor: routeFor, whereText: whereText, openTrack: openTrack, checkBell: checkBell,
                             isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state,
                             showPage: showPage, getDriving: getDriving, PAGES: PAGES, photoTimeSgt: photoTimeSgt, shuttleState: shuttleState,
                             lastBusFor: lastBusFor, isNightDim: isNightDim, serviceDay: serviceDay };
