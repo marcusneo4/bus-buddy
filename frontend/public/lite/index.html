@@ -295,6 +295,7 @@
   .by .plate { min-width: 48px; padding: 4px 6px 3px; font-size: 20px; border-radius: 6px; }
   .by.go .plate { background: var(--lane); }
   .stn .fcast { text-align: right; line-height: 1.2; }
+  .bad .stn { gap: 5px; padding: 6px 0 5px; min-height: 94px; } .bad .stn .dot { top: 8px; }
   .tfoot { display: flex; background: var(--tar-2); font-size: 14px; line-height: 1.35; color: var(--haze); }
   .tfoot p, .tfoot button { padding: 9px 16px; } .tfoot b { color: var(--chalk); }
   .tfoot .taxi { flex: none; } .tfoot .taxi b { font: 400 19px/1 var(--display); }
@@ -426,7 +427,10 @@
   #sleep p { font-size: 18px; }
   #sleep svg { width: 92px; height: 45px; opacity: .3; }
 
-  @media (min-width: 1000px) { :root { --left: 350px; } main .say b { font-size: 26px; } .track { grid-template-columns: 330px 240px minmax(0,1fr); } }
+  @media (min-width: 1000px) { :root { --left: 350px; } main .say b { font-size: 26px; } .track { grid-template-columns: 330px 240px minmax(0,1fr); }
+    .stn { gap: 12px; } .stn h3 { font-size: 32px; } .stn .lv { font-size: 19px; } .mrt { height: 46px; } .mrt i { border-radius: 7px; }
+    .mrt i:first-child { border-radius: 22px 7px 7px 9px; } .mrt i:last-child { border-radius: 7px 22px 9px 7px; } .mrt i::after { top: 11px; height: 13px; }
+    .stn .ft { font-size: 16px; } .by { font-size: 18px; } .by small { font-size: 14px; } .by .plate { font-size: 25px; min-width: 60px; } .stn .dot { top: 13px; } }
 
   @media (prefers-reduced-motion: reduce) {
     .tab.rotating::after { animation: none; transform: scaleX(1); }
@@ -465,7 +469,7 @@
     .ladder { order: 2; } .ladder li { min-height: 40px; font-size: 15px; }
     .lines { grid-template-columns: 1fr; }
     .mline + .mline { border-left: 0; border-top: 2px solid var(--tar-2); }
-    .mline header { min-height: 50px; } .stn { min-height: 112px; }
+    .mline header { min-height: 48px; } .stn { min-height: 110px; } .bad .stn { min-height: 104px; }
     .tfoot { flex-direction: column; } .lta { border-left: 0; padding-top: 0 !important; } .lta span { -webkit-line-clamp: 2; }
     .nav { padding-left: 0; padding-right: 0; }
     .nav button { flex-direction: column; gap: 2px; font-size: 12px; min-height: 54px; text-align: center; }
