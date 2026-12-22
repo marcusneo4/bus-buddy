@@ -253,28 +253,54 @@
   .credit { position: absolute; right: 0; bottom: 0; padding: 2px 6px; font-size: 11px; background: rgba(255,255,255,.85); color: #16201c; }
   .map .none { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--ink-2); font-size: 16px; }
 
-  /* ── Trains ── */
+  /* ── Trains: two lines from a transit map, your stations on them ── */
   .trains { display: flex; flex-direction: column; min-height: 100%; }
-  .line { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--verge); color: var(--black); font-weight: 700; }
-  .line b { font: 400 25px/1 var(--display); white-space: nowrap; }
-  .line:not(.bad) span { margin-left: auto; } .line span b { font-size: 21px; }
-  .line.bad { background: var(--signal); } .line.unk { background: var(--seam); color: var(--chalk); }
-  .stns { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
-  .stn { display: flex; flex-direction: column; padding: 12px 12px 8px; border-right: 2px solid var(--tar-2); min-width: 0; }
-  .stn:last-child { border: 0; }
-  .stn h2 { font: 400 21px/1.05 var(--display); }
-  .code { display: inline-block; margin-bottom: 6px; padding: 2px 9px; border-radius: 20px; font-weight: 700; font-size: 14px; color: #fff; }
-  .plat { margin: auto 0 0; }
-  .plat svg { display: block; width: 100%; height: auto; max-height: 100px; }
-  .plat .p { fill: var(--haze); } .plat.moderate .p { fill: var(--lane); } .plat.high .p { fill: var(--signal); }
-  .stn .lv { font-weight: 700; margin-top: 5px; }
-  .fc { display: flex; gap: 3px; align-items: flex-end; height: 26px; margin-top: 8px; }
-  .fc i { flex: 1; height: 30%; border-radius: 2px; background: var(--verge); }
-  .fc i.moderate { height: 62%; background: var(--lane); } .fc i.high { height: 100%; background: var(--signal); } .fc i.unknown { background: var(--seam); }
-  .fcT { display: flex; justify-content: space-between; font-size: 12px; color: var(--haze); margin-top: 3px; }
-  .lta { padding: 8px 16px; background: var(--pave); color: var(--ink); font-size: 14px; line-height: 1.3; max-height: 72px; overflow-y: auto; }
-  .taxi { padding: 9px 16px; background: var(--tar-2); color: var(--haze); font-size: 15px; }
-  .taxi b { color: var(--chalk); }
+  .lines { flex: 1; display: grid; grid-template-columns: 1fr 1fr; }
+  .mline { --c: #00a04a; position: relative; display: flex; flex-direction: column; padding: 0 16px 0 50px; min-width: 0; }
+  .mline.CC { --c: #f08a00; }
+  .mline + .mline { border-left: 2px solid var(--tar-2); }
+  .mline header { position: relative; display: flex; align-items: center; min-height: 46px; gap: 10px; }
+  .mline h2 { flex: 1; font: 400 20px/1 var(--display); }
+  .rnd { position: absolute; left: -38px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--c); color: #fff; font-weight: 700; font-size: 13px; z-index: 1; }
+  .mline.CC .rnd { color: var(--black); }
+  .stt { font-weight: 700; font-size: 14px; color: var(--haze); }
+  .bad .stt { padding: 4px 10px; border-radius: 7px; background: var(--signal); color: var(--black); }
+  .why { padding-bottom: 6px; font-size: 14px; line-height: 1.3; color: var(--chalk); }
+  .stn { position: relative; flex: 1; display: flex; flex-direction: column; gap: 7px; padding: 8px 0 9px; min-height: 101px; }
+  .stn::before { content: ""; position: absolute; left: -27px; width: 8px; top: -1px; bottom: 0; background: var(--c); }
+  .mline header::before { content: ""; position: absolute; left: -27px; width: 8px; top: 50%; bottom: 0; background: var(--c); }
+  .why { position: relative; } .why::before { content: ""; position: absolute; left: -27px; width: 8px; top: 0; bottom: 0; background: var(--c); }
+  .stn:last-child::before { bottom: auto; height: 20px; }
+  .stn .dot { position: absolute; left: -33px; top: 10px; width: 20px; height: 20px; border-radius: 50%; background: var(--tar); border: 5px solid var(--chalk); z-index: 1; }
+  .stn.hit::before { background: repeating-linear-gradient(0deg, var(--signal) 0 7px, transparent 7px 14px); }
+  .stn.hit .dot { border: 0; background: var(--signal); }
+  .stn.hit .dot::before, .stn.hit .dot::after { content: ""; position: absolute; left: 4px; top: 8.500px; width: 12px; height: 3px; background: var(--black); transform: rotate(45deg); }
+  .stn.hit .dot::after { transform: rotate(-45deg); }
+  .stn .hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .stn h3 { font: 400 25px/1 var(--display); white-space: nowrap; }
+  .stn .lv { font-weight: 700; font-size: 16px; color: var(--haze); white-space: nowrap; }
+  .stn.moderate .lv { color: var(--lane); } .stn.high .lv { color: var(--signal); }
+  /* The platform reading as a train that fills up car by car */
+  .mrt { display: flex; gap: 3px; height: 24px; }
+  .mrt i { position: relative; flex: 1; border-radius: 4px; background: #424951; }
+  .mrt i:first-child { border-radius: 12px 4px 4px 5px; } .mrt i:last-child { border-radius: 4px 12px 5px 4px; }
+  .mrt i::after { content: ""; position: absolute; left: 13%; right: 13%; top: 6px; height: 7px; background: linear-gradient(90deg, transparent 14%, var(--tar) 14% 86%, transparent 86%) 0 0 / 33.34% 100%; opacity: .55; }
+  .CC .mrt i::after { left: 6%; right: 6%; background-size: 16.67% 100%; }
+  .mrt i.on { background: #aeb8be; } .moderate .mrt i.on { background: var(--lane); } .high .mrt i.on { background: var(--signal); }
+  .unknown .mrt i { background: none; box-shadow: inset 0 0 0 1.500px #69727a; } .unknown .mrt i::after { display: none; }
+  .stn .ft { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; font-size: 14px; color: var(--haze); }
+  .by { position: relative; display: flex; align-items: center; gap: 8px; color: var(--chalk); font-weight: 700; font-size: 15px; line-height: 1.15; white-space: nowrap; text-align: left; }
+  .by small { display: block; font-size: 13px; font-weight: 500; color: var(--haze); }
+  .by::after { content: ""; position: absolute; inset: -6px -8px; }
+  .by .plate { min-width: 48px; padding: 4px 6px 3px; font-size: 20px; border-radius: 6px; }
+  .by.go .plate { background: var(--lane); }
+  .stn .fcast { text-align: right; line-height: 1.2; }
+  .tfoot { display: flex; background: var(--tar-2); font-size: 14px; line-height: 1.35; color: var(--haze); }
+  .tfoot p, .tfoot button { padding: 9px 16px; } .tfoot b { color: var(--chalk); }
+  .tfoot .taxi { flex: none; } .tfoot .taxi b { font: 400 19px/1 var(--display); }
+  .lta { flex: 1; text-align: left; border-left: 2px solid var(--tar); }
+  .lta span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  .lta[aria-expanded="true"] span { -webkit-line-clamp: none; }
 
   /* ── Roads page: one row per expressway, numbers and words only ── */
   .roads { display: flex; flex-direction: column; min-height: 100%; }
@@ -437,8 +463,10 @@
     .tBtns { margin-top: 4px; }
     .mapBox { order: 1; height: 320px; flex: none; }
     .ladder { order: 2; } .ladder li { min-height: 40px; font-size: 15px; }
-    .stns { grid-template-columns: 1fr 1fr; } .stn { border-bottom: 2px solid var(--tar-2); min-height: 210px; }
-    .line { flex-wrap: wrap; gap: 2px 12px; }
+    .lines { grid-template-columns: 1fr; }
+    .mline + .mline { border-left: 0; border-top: 2px solid var(--tar-2); }
+    .mline header { min-height: 50px; } .stn { min-height: 112px; }
+    .tfoot { flex-direction: column; } .lta { border-left: 0; padding-top: 0 !important; } .lta span { -webkit-line-clamp: 2; }
     .nav { padding-left: 0; padding-right: 0; }
     .nav button { flex-direction: column; gap: 2px; font-size: 12px; min-height: 54px; text-align: center; }
     .nav small { display: none; } .nav .alert small { display: block; font-size: 11px; }
@@ -546,11 +574,15 @@
       { id: "checkpoints", label: "Checkpoints", icon: "cam" },
       { id: "shuttle", label: "Shuttle", icon: "loop" }
     ],
-    stations: [                // MRT stations shown on the Trains page
-      { code: "EW23", name: "Clementi" },
-      { code: "EW21", name: "Buona Vista" },
-      { code: "CC24", name: "Kent Ridge" },
-      { code: "CC25", name: "Haw Par Villa" }
+    // MRT stations a bus from these stops reaches, in order along each line. `at` lists the
+    // bus stops outside each station, so the page can say which bus gets you there.
+    lines: [
+      { id: "EW", lta: "EWL", name: "East-West Line", cars: 6, stations: [
+        { code: "EW23", name: "Clementi",      at: ["17171", "17179"] },
+        { code: "EW21", name: "Buona Vista",   at: ["11361", "11369"] } ] },
+      { id: "CC", lta: "CCL", name: "Circle Line", cars: 3, stations: [
+        { code: "CC24", name: "Kent Ridge",    at: ["18331", "18339", "15131", "15139"] },
+        { code: "CC25", name: "Haw Par Villa", at: ["16011", "16019"] } ] }
     ],
     transitMs: 5 * 60000,
     trackPollMs: 20000,        // while watching one bus; LTA's own feed refreshes about this often
@@ -914,7 +946,8 @@
     if (id === "bus") return "4 stops";
     if (id === "trains") {
       var al = state.transit && state.transit.alerts;
-      return !al ? "MRT, taxis" : al.disrupted ? "Disruption" : "Running";
+      var hit = al && al.disrupted && (!al.lines.length || CONFIG.lines.some(function (l) { return al.lines.indexOf(l.lta) !== -1; }));
+      return !al ? "MRT, taxis" : hit ? "Disruption" : "Running";
     }
     if (id === "roads") return "Expressways";
     if (id === "checkpoints") return "Woodlands, Tuas";
@@ -1870,53 +1903,99 @@
 
   // ── Trains: is the MRT running, how packed are the platforms, any taxis? ───
   var transitTimer = null;
-  var LINE_COLOUR = { EW: "#00843d", NS: "#d42e12", CC: "#b35c00", NE: "#9900aa", DT: "#005ec4", TE: "#8a4a1c" };
   function pollTransit() {
     clearTimeout(transitTimer);
     if (state.asleep) return;
-    getJson(CONFIG.apiBase + "/transit?stations=" + CONFIG.stations.map(function (s) { return s.code; }).join(",")).then(function (d) {
+    getJson(CONFIG.apiBase + "/transit?stations=" + CONFIG.lines.map(function (l) { return l.stations.map(function (s) { return s.code; }).join(","); }).join(",")).then(function (d) {
       if (!d || !Array.isArray(d.stations)) throw new Error("server");
       state.transit = d; state.transitErr = null;
     }).catch(function (e) { state.transitErr = e.message; if (state.transit && Date.now() - Date.parse(state.transit.fetchedAt) > 15 * 60000) state.transit = null; })
       .then(function () { renderNav(Date.now(), true); if (state.page === "trains") renderTrains(); transitTimer = setTimeout(pollTransit, CONFIG.transitMs); });
   }
-  function platformSvg(level) {
-    var n = { low: 2, moderate: 6, high: 12 }[level] || 0, out = "";
-    for (var i = 0; i < n; i++) {
-      var back = n > 6 && i % 2, x = 12 + (i + 0.5) * (136 / n), y = back ? 20 : 26, s = 1 + (i % 3) * 0.06;
-      out += '<g class="p" transform="translate(' + x.toFixed(1) + " " + (62 - (62 - y) * s).toFixed(1) + ") scale(" + s.toFixed(2) + ')"' + (back ? ' opacity=".55"' : "") + '><circle r="5.200"/><path d="M-6.500 13a6.500 6.500 0 0 1 13 0v9a2 2 0 0 1-2.500 1.900V36h-8V23.900A2 2 0 0 1-6.500 22z"/></g>';
+  var LEVELS = { low: 1, moderate: 2, high: 3 };
+  var LINE_NAMES = { EWL: "East-West Line", NSL: "North-South Line", CCL: "Circle Line", NEL: "North East Line", DTL: "Downtown Line", TEL: "Thomson-East Coast Line", BPL: "Bukit Panjang LRT", SLRT: "Sengkang LRT", PLRT: "Punggol LRT" };
+  function slotTime(iso) { return timeText(Date.parse(iso)).replace(":00", ""); }
+  // LTA's half-hour forecast as the one thing worth knowing: when it next changes, and which way.
+  function forecastText(now, slots) {
+    var known = slots.filter(function (x) { return LEVELS[x.level]; });
+    var level = LEVELS[now] || (known[0] && LEVELS[known[0].level]);
+    if (!level || known.length < 2) return "";
+    for (var i = 1; i < known.length; i++) {
+      var next = LEVELS[known[i].level];
+      if (next !== level) return (next < level ? (next === 1 ? "Clears" : "Easing") : next === 3 ? "Packed" : "Busier") + " from " + slotTime(known[i].at);
     }
-    return '<svg viewBox="0 0 160 70" aria-hidden="true"><path d="M0 62h160v8H0z" fill="#4b525b"/><path d="M0 62h160v2.500H0z" fill="var(--lane)"/>' + out + "</svg>";
+    var end = timeText(Date.parse(known[known.length - 1].at) + 30 * 60000).replace(":00", "");
+    return (level === 1 ? "Quiet" : level === 2 ? "Busy" : "Packed") + " until " + end;
   }
-  function renderTrains() {
-    var el = pageEl("trains"), d = state.transit;
+  // The bus that gets you to a station first, counting the walk, the wait and the ride.
+  function busTo(station, now) {
+    var best = null;
+    CONFIG.stops.forEach(function (stop) {
+      var entry = state.data[stop.code];
+      (entry ? entry.services : []).forEach(function (svc) {
+        var i = targetIndex(svc.arrivals, stop.walk, now);
+        if (i < 0) return;
+        var a = svc.arrivals[i], route = routeFor(stop.code, svc.no, a);
+        if (!route) return;
+        var ride = 0, prev = stopInfo(stop.code), found = false;
+        for (var k = 0; k < route.ahead.length && !found; k++) {
+          var s = stopInfo(route.ahead[k]);
+          if (s && prev) ride += metres(prev, s) * 1.25 / 300;   // road is longer than the straight line; about 18 km/h
+          prev = s || prev;
+          found = station.at.indexOf(route.ahead[k]) !== -1;
+        }
+        if (!found) return;
+        var m = minutesUntil(a.at, now);
+        if (!best || m + ride < best.total) best = { total: m + ride, no: svc.no, stop: stop, leave: m - stop.walk, at: Date.parse(a.at) };
+      });
+    });
+    return best;
+  }
+  var trainsHtml = "";
+  function renderTrains(now) {
+    now = typeof now === "number" ? now : Date.now();
+    var el = pageEl("trains"), d = state.transit, html;
     if (!d) {
       var miss = state.transitErr === "missing";
-      el.innerHTML = '<div class="note"><b>' + (miss ? "Trains need the online server" : state.transitErr ? "Can't get train data right now" : "Checking the trains") + "</b><span>" +
+      html = '<div class="note"><b>' + (miss ? "Trains need the online server" : state.transitErr ? "Can't get train data right now" : "Checking the trains") + "</b><span>" +
         (miss ? "Open the board from the Vercel address to see this page." : state.transitErr ? "Trying again in a few minutes." : "This takes a second or two.") + "</span></div>";
-      return;
+    } else {
+      var al = d.alerts, segs = al && al.segments || [], shown = false;
+      var words = { low: "Plenty of space", moderate: "Getting busy", high: "Packed", unknown: "No reading" };
+      html = '<div class="trains"><div class="lines">' + CONFIG.lines.map(function (line) {
+        var seg = segs.filter(function (x) { return x.line === line.lta; });
+        var bad = !!al && al.disrupted && (!al.lines.length || al.lines.indexOf(line.lta) !== -1);
+        var hits = seg.reduce(function (all, x) { return all.concat(x.stations); }, []);
+        if (bad) shown = true;
+        return '<section class="mline ' + line.id + (bad ? " bad" : "") + '"><header><span class="rnd" aria-hidden="true">' + line.id + "</span><h2>" + line.name + '</h2><span class="stt">' +
+          (!al ? "No status from LTA" : bad ? "Disrupted" : "Running normally") + "</span></header>" +
+          (bad ? '<p class="why">' + esc(al.message || "LTA hasn't given details. Check with staff before you go.") + "</p>" : "") +
+          line.stations.map(function (s) {
+            var st = d.stations.filter(function (x) { return x.code === s.code; })[0] || { now: "unknown", forecast: [] };
+            var level = LEVELS[st.now] ? st.now : "unknown", on = Math.round(line.cars * (LEVELS[level] || 0) / 3), cars = "";
+            for (var i = 0; i < line.cars; i++) cars += i < on ? '<i class="on"></i>' : "<i></i>";
+            var hit = bad && (!hits.length || hits.indexOf(s.code) !== -1), bus = busTo(s, now), leave = bus && Math.floor(bus.leave);
+            return '<div class="stn ' + level + (hit ? " hit" : "") + '"><span class="dot" aria-hidden="true"></span><div class="hd"><h3>' + esc(s.name) + '</h3><span class="lv">' + words[level] + "</span></div>" +
+              '<div class="mrt" role="img" aria-label="Platform: ' + words[level] + '">' + cars + '</div><div class="ft">' +
+              (bus ? '<button type="button" class="by' + (bus.leave <= CONFIG.goWindowMin ? " go" : "") + '" data-stop="' + bus.stop.code + '" data-no="' + esc(bus.no) + '" data-at="' + bus.at + '" aria-label="Bus ' + esc(bus.no) + " from " + esc(bus.stop.label) + (leave <= 0 ? ", leave now" : ", leave in " + leave + " min") + '"><span class="plate">' + esc(bus.no) + "</span><span>" + (leave <= 0 ? "Leave now" : "Leave in " + leave + " min") + "<small>" + esc(bus.stop.short) + "</small></span></button>" : "<span>No bus there right now</span>") +
+              '<span class="fcast">' + (hit ? "" : forecastText(st.now, Array.isArray(st.forecast) ? st.forecast : [])) + "</span></div></div>";
+          }).join("") + "</section>";
+      }).join("") + "</div>";
+      var others = al && al.disrupted && !shown ? al.lines.map(function (l) { return LINE_NAMES[l] || l; }).join(", ") + " disrupted. " : "";
+      var taxi = typeof d.taxisWithin1km === "number" ? '<p class="taxi"><b>' + d.taxisWithin1km + "</b> free taxi" + (d.taxisWithin1km === 1 ? "" : "s") + " near home</p>" : "";
+      var news = al && !shown && al.message ? '<button type="button" class="lta" aria-expanded="' + !!state.newsOpen + '"><span><b>LTA notice</b> ' + others + esc(al.message.replace(/^\d{2}\/\d{2}\/\d{4} (\d{2}:\d{2})-/, "$1: ")) + "</span></button>" : "";
+      html += (taxi || news ? '<div class="tfoot">' + taxi + news + "</div>" : "") + "</div>";
     }
-    var al = d.alerts, bad = al && al.disrupted;
-    var words = { low: "Plenty of space", moderate: "Getting busy", high: "Packed", unknown: "No reading now" };
-    var taxi = typeof d.taxisWithin1km === "number" ? "<b>" + d.taxisWithin1km + "</b> free taxi" + (d.taxisWithin1km === 1 ? "" : "s") + " within 1 km of home" : "";
-    var html = '<div class="trains"><p class="line' + (bad ? " bad" : al ? "" : " unk") + '"><b>' + (bad ? "Train disruption" : al ? "Trains running normally" : "No word from LTA on delays") + "</b><span>" +
-      (bad ? esc((al.lines.length ? al.lines.join(", ") + ". " : "") + (al.message || "Check with staff before you go.")) : taxi) + '</span></p><div class="stns">';
-    CONFIG.stations.forEach(function (s) {
-      var st = d.stations.filter(function (x) { return x.code === s.code; })[0] || { now: "unknown", forecast: [] };
-      var fc = Array.isArray(st.forecast) ? st.forecast : [], f0 = fc[0], f1 = fc[fc.length - 1];
-      var t = function (x) { var p = sgt(Date.parse(x.at)); return hhmm(p.h, p.m).replace(":00", ""); };
-      html += '<div class="stn"><p><span class="code" style="background:' + (LINE_COLOUR[s.code.slice(0, 2)] || "#4b525b") + '">' + s.code + "</span></p><h2>" + esc(s.name) + '</h2><div class="plat ' + esc(st.now) + '">' + platformSvg(st.now) + "</div>" +
-        '<p class="lv">' + (words[st.now] || words.unknown) + "</p>" +
-        (fc.length > 1 ? '<div class="fc" role="img" aria-label="Forecast: ' + esc(fc.map(function (x) { return t(x) + " " + x.level; }).join(", ")) + '">' + fc.map(function (x) { return '<i class="' + esc(x.level) + '"></i>'; }).join("") + '</div><p class="fcT"><span>' + t(f0) + "</span><span>" + t(f1) + "</span></p>" : "") + "</div>";
-    });
-    html += "</div>";
-    // LTA also uses this feed for bus diversions while the trains are fine.
-    if (al && !bad && al.message) html += '<p class="lta"><b>LTA notice</b> ' + esc(al.message.replace(/^\d{2}\/\d{2}\/\d{4} (\d{2}:\d{2})-/, "$1: ")) + "</p>";
-    if (bad) html += '<p class="taxi">' + taxi + "</p>";
-    html += "</div>";
-    el.innerHTML = html;
+    if (html === trainsHtml && el.firstChild) return;   // ticks every second; touch the page only when something changed
+    trainsHtml = html; el.innerHTML = html;
   }
-  PAGES.trains = { enter: renderTrains, leave: function () { pageEl("trains").innerHTML = ""; }, tick: function () {} };
+  pageEl("trains").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if (!b) return;
+    if (b.classList.contains("lta")) { state.newsOpen = !state.newsOpen; return renderTrains(); }
+    openTrack(b.getAttribute("data-stop"), b.getAttribute("data-no"), +b.getAttribute("data-at"));
+  });
+  PAGES.trains = { enter: function () { renderTrains(); }, leave: function () { pageEl("trains").innerHTML = ""; }, tick: renderTrains };
 
   // ── Night mode ─────────────────────────────────────────────────────────────
   function checkSleep(now) {
@@ -2021,7 +2100,7 @@
   setInterval(tick, 1000);
 
   // For tests only.
-  window.__busBuddyLite = { shapeFor: shapeFor, statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, locate: locate, routeFor: routeFor, whereText: whereText, openTrack: openTrack, checkBell: checkBell,
+  window.__busBuddyLite = { forecastText: forecastText, busTo: busTo, shapeFor: shapeFor, statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, locate: locate, routeFor: routeFor, whereText: whereText, openTrack: openTrack, checkBell: checkBell,
                             isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state,
                             showPage: showPage, getDriving: getDriving, PAGES: PAGES, photoTimeSgt: photoTimeSgt, shuttleState: shuttleState,
                             lastBusFor: lastBusFor, isNightDim: isNightDim, serviceDay: serviceDay };

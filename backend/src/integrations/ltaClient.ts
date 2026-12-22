@@ -363,6 +363,8 @@ export async function fetchBusStops(): Promise<LtaBusStop[]> {
 export interface TrainAlerts {
   disrupted: boolean;
   lines: string[];
+  /** Which part of each line is affected. `stations` is empty when LTA doesn't say. */
+  segments: { line: string; stations: string[] }[];
   message: string | null;
 }
 
@@ -384,10 +386,15 @@ export function parseTrainAlerts(data: unknown): TrainAlerts {
   const segments = Array.isArray(value.AffectedSegments) ? value.AffectedSegments : [];
   const messages = Array.isArray(value.Message) ? value.Message : [];
   const lines = segments.map((s) => (isRecord(s) ? asString(s.Line) : "")).filter(Boolean);
+  const parts = segments
+    .filter(isRecord)
+    .map((s) => ({ line: asString(s.Line), stations: asString(s.Stations).toUpperCase().match(/[A-Z]{2}\d{1,2}/g) ?? [] }))
+    .filter((s) => s.line);
   const newest = messages.find((m) => isRecord(m) && asString(m.Content));
   return {
     disrupted: Number(value.Status) !== 1,
     lines: [...new Set(lines)],
+    segments: parts,
     message: isRecord(newest) ? asString(newest.Content) : null,
   };
 }

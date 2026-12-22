@@ -27,6 +27,12 @@ Pavement (where you stand) is light by day, dark by night. Tarmac (where buses a
 Lilita One for numbers, instructions and headings. Rubik 500/700 for the rest, 13px minimum.
 Sentence case.
 
+## Trains page
+Two lines drawn as on a transit map, holding only stations a bus from these stops reaches.
+Crowding is one train that fills up car by car (6 cars East-West, 3 Circle); grey when quiet, so
+colour only appears when it matters. The forecast is a sentence, not a chart. A disruption breaks
+the track at the affected stations and explains itself under that line's name.
+
 ## Motion
 Buses glide when their estimate changes and drive in when you tap a stop (not on auto-rotate).
 Positions repaint only when they move a pixel, to spare the Pi. All motion respects

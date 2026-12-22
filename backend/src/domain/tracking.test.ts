@@ -38,8 +38,8 @@ describe("transit", () => {
   it("reads normal and disrupted train alerts, and refuses to guess", () => {
     expect(parseTrainAlerts({ value: { Status: 1, AffectedSegments: [], Message: [] } }).disrupted).toBe(false);
     expect(
-      parseTrainAlerts({ value: { Status: 2, AffectedSegments: [{ Line: "EWL" }], Message: [{ Content: "Delay" }] } })
-    ).toEqual({ disrupted: true, lines: ["EWL"], message: "Delay" });
+      parseTrainAlerts({ value: { Status: 2, AffectedSegments: [{ Line: "EWL", Stations: "EW23,EW22,EW21" }], Message: [{ Content: "Delay" }] } })
+    ).toEqual({ disrupted: true, lines: ["EWL"], segments: [{ line: "EWL", stations: ["EW23", "EW22", "EW21"] }], message: "Delay" });
     expect(() => parseTrainAlerts({ value: [] })).toThrow();
   });
 
