@@ -86,12 +86,22 @@ def normalize_slot(slot):
             minutes = round((ms - time.time()) / 60)
         except ValueError:
             arrival = None
+    try:
+        lat, lon = float(slot.get("Latitude") or 0), float(slot.get("Longitude") or 0)
+    except (TypeError, ValueError):
+        lat = lon = 0.0
+    fix = 1 < lat < 2 and 103 < lon < 105      # LTA sends 0,0 when it has no position
     return {
         "estimatedArrival": arrival,
         "minutesAway": minutes,
         "crowdLevel": CROWD.get(slot.get("Load"), "unknown"),
         "busType": BUS_TYPE.get(slot.get("Type"), "unknown"),
         "isMonitored": slot.get("Monitored") == 1,
+        "lat": lat if fix else None,
+        "lon": lon if fix else None,
+        "destCode": slot.get("DestinationCode") or None,
+        "visit": 2 if str(slot.get("VisitNumber")) == "2" else 1,
+        "wheelchair": slot.get("Feature") == "WAB",
     }
 
 
@@ -180,6 +190,44 @@ def fetch_bus_routes():
             return by_stop
         skip += 500
     raise ValueError("BusRoutes did not end within the page limit")
+
+
+# ── Route paths for tracking: same output shape as backend/src/domain/busRoutePaths.ts ──
+def fetch_pages(path):
+    skip = 0
+    while skip <= 60000:
+        data = get_json(f"{LTA_BASE}/{path}?$skip={skip}", {"AccountKey": LTA_KEY, "Accept": "application/json"},
+                        timeout=20)
+        page = data.get("value", []) if isinstance(data, dict) else []
+        yield from (r for r in page if isinstance(r, dict))
+        if len(page) < 500:
+            return
+        skip += 500
+    raise ValueError(f"{path} did not end within the page limit")
+
+
+def fetch_route_paths(codes):
+    by_route = {}
+    for r in fetch_pages("BusRoutes"):
+        by_route.setdefault((str(r.get("ServiceNo")), r.get("Direction")), []).append(
+            (r.get("StopSequence") or 0, str(r.get("BusStopCode")), r.get("Distance") or 0))
+    routes, used = {c: {} for c in codes}, set()
+    for (svc, direction), rows in by_route.items():
+        if not any(code in routes for _, code, _ in rows):
+            continue
+        rows.sort()
+        names, visits = [code for _, code, _ in rows], {}
+        for i, code in enumerate(names):
+            if code not in routes:
+                continue
+            visits[code] = visits.get(code, 0) + 1
+            routes[code].setdefault(svc, []).append({
+                "dir": direction, "visit": visits[code], "dest": names[-1], "path": names[:i + 1],
+                "km": [km for _, _, km in rows[:i + 1]], "ahead": names[i + 1:]})
+        used.update(names)
+    stops = {str(s["BusStopCode"]): [s.get("Description", ""), s.get("Latitude"), s.get("Longitude")]
+             for s in fetch_pages("BusStops") if str(s.get("BusStopCode")) in used}
+    return {"stops": stops, "routes": routes}
 
 
 def last_bus_by_stop(by_stop, stops):
@@ -275,6 +323,19 @@ class Handler(SimpleHTTPRequestHandler):
                 self.log_error("BusRoutes fetch failed: %s", err)
                 return self.send_json(502, {"error": "Last bus data temporarily unavailable"})
             return self.send_json(200, {"stops": last_bus_by_stop(by_stop, codes)})
+        if url.path == "/api/routes":
+            raw = (urllib.parse.parse_qs(url.query).get("stops") or [""])[0]
+            codes = [x.strip() for x in raw.split(",")]
+            if not raw or len(codes) > 8 or not all(len(c) == 5 and c.isdigit() for c in codes):
+                return self.send_json(400, {"error": "stops must look like 16131,16009"})
+            if not LTA_KEY:
+                return self.send_json(502, {"error": "LTA_API_KEY is not set on the Pi"})
+            try:
+                body = cached("paths:" + ",".join(codes), LASTBUS_TTL, lambda: fetch_route_paths(codes))
+            except (urllib.error.URLError, ValueError, TimeoutError) as err:
+                self.log_error("Route paths fetch failed: %s", err)
+                return self.send_json(502, {"error": "Route data temporarily unavailable"})
+            return self.send_json(200, body)
         if url.path.startswith("/api/"):
             return self.send_json(404, {"error": "Not found"})
         return super().do_GET()

@@ -1,6 +1,42 @@
-# Design system: Bus Buddy
+# Design system: Bus Buddy board (`frontend/public/lite/index.html`)
 
-One look for the Lite board (`frontend/public/lite/index.html`) and the React app (`/app`).
+## Idea
+The board is the road outside. Each service has a lane and its buses drive left towards your
+stop as the minutes pass. Your walk is painted on the road as a yellow box junction: a bus
+inside the box can't be caught. Everything drawn carries data; nothing is decoration only.
+
+- **Lane position** = minutes away, `(m / 30) ^ 0.72`, so the next few minutes get the most room.
+- **Bus shape** = LTA's single, double or bendy. **People in the windows** = crowding (red = nearly full).
+- **Dashed outline bus, `~`** = timetable only, no GPS. **Grey bus** = you can't make it.
+- **Sky** = time of day and rain now. After 7 pm the pavement goes dark, windows and headlights light up.
+
+## Colour
+Pavement (where you stand) is light by day, dark by night. Tarmac (where buses are) is always dark.
+| Token | Day | Use |
+|---|---|---|
+| pave / pave-2 | `#e8edeb` / `#d2dcd8` | instruction column, tabs, bottom bar |
+| ink / ink-2 | `#16201c` / `#4c5b55` | text on pavement |
+| tar / tar-2 | `#2c3036` / `#23272c` | lanes and the Trains, Roads, Checkpoints, Shuttle pages |
+| lane | `#ffc91f` | your walk, and "go". Full slab under 3 min, plate only for 3–5 |
+| bus | `#5cbc3d` | buses |
+| leaf | `#08713a` | you have time |
+| signal | `#ff7466` | jams, packed platforms, disruption |
+| bell | `#d8322a` | the stop bell, nothing else |
+
+## Type
+Lilita One for numbers, instructions and headings. Rubik 500/700 for the rest, 13px minimum.
+Sentence case.
+
+## Motion
+Buses glide when their estimate changes and drive in when you tap a stop (not on auto-rotate).
+Positions repaint only when they move a pixel, to spare the Pi. All motion respects
+`prefers-reduced-motion`. No flashing: the full-screen "Time to go" appears only for a bell someone set.
+
+---
+
+# React app (`/app`)
+
+The earlier street-signage look, still used by `/app` only.
 
 ## Direction
 Singapore street signage. Wet-asphalt blue-grey base, service numbers on white enamel
