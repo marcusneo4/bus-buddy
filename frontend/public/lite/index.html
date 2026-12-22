@@ -66,7 +66,7 @@
   /* ── Header: the sky outside, and the one answer you need at the door ── */
   .top {
     position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px;
-    height: 78px; padding: 0 16px 0 10px; background: var(--sky); overflow: hidden;
+    height: 60px; padding: 0 16px 0 8px; background: var(--sky); overflow: hidden;
   }
   .top.dawn { --sky: #ffc9a3; --sky-far: #f0a988; --sky-near: #7d9b80; }
   .top.dusk { --sky: #f49a7b; --sky-far: #c9708a; --sky-near: #5d5c78; }
@@ -79,19 +79,20 @@
   #scene .rain { display: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; opacity: .55; }
   .top.wet #scene .rain { display: block; }
   .hero, .now { position: relative; }
-  .hero { display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; padding: 6px 14px 6px 6px; border-radius: 12px; }
+  .hero { display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; padding: 3px 14px 3px 4px; border-radius: 10px; }
+  #heroPlate { min-width: 58px; padding: 5px 7px 4px; border-radius: 7px; font-size: 25px; }
   .hero.go { background: var(--lane); color: var(--black); }
   .hero:active { transform: scale(.985); }
   .heroText { min-width: 0; }
-  #heroSay { display: block; font: 400 36px/1 var(--display); white-space: nowrap; }
-  #heroSub { display: block; font-size: 15px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #heroSay { display: block; font: 400 26px/1.05 var(--display); white-space: nowrap; }
+  #heroSub { display: block; font-size: 14px; line-height: 1.2; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #heroSub b { font-weight: 700; }
   .now { display: flex; align-items: center; gap: 14px; flex: none; text-align: right; }
   #weather { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 1.15; }
-  #weather svg { width: 28px; height: 28px; flex: none; }
-  #weather b { display: block; font: 400 22px/1 var(--display); }
+  #weather svg { width: 25px; height: 25px; flex: none; }
+  #weather b { display: block; font: 400 20px/1 var(--display); }
   #weather span { display: block; max-width: 112px; }
-  #clock { font: 400 42px/1 var(--display); }
+  #clock { font: 400 34px/1 var(--display); }
 
   /* Service number: the tile on a bus stop pole */
   .plate {
@@ -189,7 +190,9 @@
 
   main.dense .plate { font-size: 27px; min-width: 64px; padding: 4px 7px 3px; }
   main.dense .say b { font-size: 20px; }
-  main.dense .say span { margin-top: 0; }
+  main.dense .say span { margin-top: 0; font-size: 13px; }
+  /* Roomy rows can take a second line rather than cut a stop name short */
+  main:not(.dense) .say span { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
   .note { padding: 40px 28px; max-width: 34em; }
   .note b { display: block; font: 400 32px/1.1 var(--display); margin-bottom: 8px; }
@@ -306,7 +309,7 @@
   /* ── Roads page: one row per expressway, numbers and words only ── */
   .roads { display: flex; flex-direction: column; min-height: 100%; }
   .road {
-    display: grid; grid-template-columns: 74px 136px minmax(0, 1fr) minmax(0, 1fr) 150px; align-items: center; gap: 10px;
+    display: grid; grid-template-columns: 70px 112px minmax(0, 1fr) minmax(0, 1fr) 142px; align-items: center; gap: 8px;
     flex: 1; min-height: 34px; max-height: 46px; padding: 1px 18px 1px 14px; border-bottom: 1px solid var(--seam);
   }
   .badge {
@@ -334,6 +337,7 @@
               background: var(--kerb); color: var(--haze); font-size: 15px; border-left: 6px solid var(--lane); }
   .roadNote.calm { border-left-color: var(--verge); }
   .roadNote span:first-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--chalk); }
+  .roadNote span:last-child { flex: none; white-space: nowrap; }
   .roadNote b { color: var(--lane); }
   /* 9–10 roads: tighter rows so all of them fit at 800×480 */
   .roads.dense .road { min-height: 27px; padding-top: 0; padding-bottom: 0; }
@@ -441,15 +445,18 @@
   /* ── Phones: the instruction sits above its lane ── */
   @media (max-width: 640px) {
     :root { --left: 0px; }
-    .top { height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
+    .top { height: auto; flex-wrap: wrap; padding: 5px 8px 7px; gap: 3px; }
     #scene { height: 60px; top: 0; bottom: auto; width: 480px; }
     .now { order: 0; width: 100%; justify-content: space-between; flex-direction: row-reverse; text-align: left; }
-    #clock { font-size: 34px; }
-    #weather span { max-width: none; }
-    .hero { order: 1; width: 100%; background: var(--pave); }
+    #clock { font-size: 27px; }
+    #weather svg { width: 20px; height: 20px; }
+    #weather b { display: inline; margin-right: 6px; font-size: 18px; }
+    #weather span { display: inline; max-width: none; font-size: 13px; }
+    .hero { order: 1; width: 100%; background: var(--pave); padding: 4px 10px 4px 5px; }
     .hero.go { background: var(--lane); }
-    #heroSay { font-size: 31px; }
-    #heroSub { white-space: normal; font-size: 14px; }
+    #heroPlate { min-width: 52px; font-size: 22px; }
+    #heroSay { font-size: 21px; }
+    #heroSub { white-space: normal; font-size: 12.5px; }
     .tabs { overflow-x: auto; }
     .tab { flex: 1 0 auto; font-size: 14px; padding-left: 10px; padding-right: 10px; }
     .fresh { display: none; } .fresh.warn { display: flex; order: -1; }
@@ -475,10 +482,16 @@
     .nav button { flex-direction: column; gap: 2px; font-size: 12px; min-height: 54px; text-align: center; }
     .nav small { display: none; } .nav .alert small { display: block; font-size: 11px; }
     #ring b { font-size: 44px; }
-    .road { grid-template-columns: 62px minmax(0, 1fr) minmax(0, auto); gap: 2px 10px; padding: 5px 12px; }
-    .road .dir { grid-column: 2 / 4; }
-    .road .chip { grid-row: 1; grid-column: 3; }
-    .badge { min-width: 54px; font-size: 20px; }
+    /* No height cap here: a road is two or three lines tall on a phone */
+    .road { flex: none; max-height: none; grid-template-columns: 90px minmax(0, 1fr); gap: 3px 10px; padding: 6px 10px; }
+    .road .badge { grid-area: 1 / 1; min-width: 56px; font-size: 19px; }
+    .road .st { grid-area: 2 / 1; gap: 4px; }
+    .road .st b { min-width: 56px; padding: 0 5px; font-size: 15px; }
+    .road .dir { grid-column: 2; font-size: 14px; }
+    .road .dir b { font-size: 18px; }
+    .road .chip { grid-column: 2; justify-self: start; }
+    .roadNote { padding: 6px 10px; font-size: 13px; }
+    .roadNote span:first-child { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .cams { grid-template-columns: 1fr; }
     .loop { flex-direction: column; height: auto; padding: 8px 14px 14px; }
     .loop svg { width: 100%; max-width: 380px; height: auto; }
@@ -1297,7 +1310,7 @@
         '<span class="st ' + esc(row.status || "") + (row.estimate ? " est" : "") + '">' + (st ? "<b>" + st + "</b>" : "") + (st && row.estimate ? "<small>est.</small>" : "") + "</span>" +
         [0, 1].map(function (i) {
           var dir = row.dirs[i];
-          return '<span class="dir">' + (dir ? esc(titleCase(dir.farEndPoint)) + "<b>" + Math.round(dir.totalMinutes) + "</b> min" : "") + "</span>";
+          return '<span class="dir">' + (dir ? esc(titleCase(dir.farEndPoint).replace(/ (Interchange|Centre)$/i, "")) + "<b>" + Math.round(dir.totalMinutes) + "</b> min" : "") + "</span>";
         }).join("") +
         '<span class="chip">' + esc(row.chip) + "</span></div>";
     }).join("") + '<p class="roadNote' + (/^No incidents/.test(r.note) ? " calm" : "") + '"><span>' + r.note + "</span><span>" + (roads.err ? "Couldn't refresh, " : "") + "as of " + hhmm(t.h, t.m) + "</span></p></div>";
@@ -1754,11 +1767,11 @@
       return b;
     };
     var z = 17, box = bounds(z);
-    while (z > 10 && (box[2] - box[0] > W - 90 || box[3] - box[1] > H - 112)) box = bounds(z -= 0.25);
+    while (z > 10 && (box[2] - box[0] > W - 90 || box[3] - box[1] > H - 120)) box = bounds(z -= 0.25);
     // Keep the frame still while everything stays inside it; reframe only when it has to.
     var f = track.frame, id = [z, W, H, track.stop, no, state.dark, whole].join("|");
-    if (!f || f.id !== id || !el.querySelector(".mk") || box[0] - f.x < 30 || box[1] - f.y < 38 || box[2] - f.x > W - 30 || box[3] - f.y > H - 38) {
-      f = track.frame = { id: id, z: z, x: Math.round((box[0] + box[2] - W) / 2), y: Math.round((box[1] + box[3] - H) / 2) };
+    if (!f || f.id !== id || !el.querySelector(".mk") || box[0] - f.x < 30 || box[1] - f.y < 58 || box[2] - f.x > W - 30 || box[3] - f.y > H - 30) {
+      f = track.frame = { id: id, z: z, x: Math.round((box[0] + box[2] - W) / 2), y: Math.round((box[1] + box[3] - H) / 2) - 14 };   // sit a little low, clear of the zoom button
       // Quarter zoom steps: tiles from the nearest whole level, drawn slightly larger or smaller.
       var html = "", style = state.dark ? "Night" : "Default", tz = Math.round(z), T = 256 * Math.pow(2, z - tz);
       for (var tx = Math.floor(f.x / T); tx * T < f.x + W; tx++) for (var ty = Math.floor(f.y / T); ty * T < f.y + H; ty++)
