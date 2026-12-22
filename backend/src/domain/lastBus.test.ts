@@ -8,7 +8,7 @@ const row = (
   WD_LastBus: string,
   SAT_LastBus = WD_LastBus,
   SUN_LastBus = WD_LastBus
-): LtaBusRoute => ({ ServiceNo, BusStopCode, WD_LastBus, SAT_LastBus, SUN_LastBus });
+): LtaBusRoute => ({ ServiceNo, BusStopCode, Direction: 1, StopSequence: 1, Distance: 0, WD_LastBus, SAT_LastBus, SUN_LastBus });
 
 describe("lastBusByStop", () => {
   it("keeps only the requested stops", () => {

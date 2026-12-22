@@ -15,6 +15,11 @@ vi.mock("../integrations/ltaClient.js", () => ({
   fetchTrafficSpeedBands: vi.fn(),
   fetchEstTravelTimes: vi.fn(),
   fetchBusRoutes: vi.fn(),
+  fetchBusStops: vi.fn(),
+  fetchTrainAlerts: vi.fn(),
+  fetchStationCrowd: vi.fn(),
+  fetchCrowdForecast: vi.fn(),
+  fetchFreeTaxis: vi.fn(),
 }));
 
 vi.mock("../integrations/weatherClient.js", () => ({
@@ -241,8 +246,8 @@ describe("GET /api/lastbus", () => {
 
   it("returns filtered last-bus times with a daily cache header", async () => {
     mockFetchBusRoutes.mockResolvedValueOnce([
-      { ServiceNo: "201", BusStopCode: "16131", WD_LastBus: "2330", SAT_LastBus: "2330", SUN_LastBus: "-" },
-      { ServiceNo: "10", BusStopCode: "88888", WD_LastBus: "2300", SAT_LastBus: "2300", SUN_LastBus: "2300" },
+      { ServiceNo: "201", BusStopCode: "16131", Direction: 1, StopSequence: 1, Distance: 0, WD_LastBus: "2330", SAT_LastBus: "2330", SUN_LastBus: "-" },
+      { ServiceNo: "10", BusStopCode: "88888", Direction: 1, StopSequence: 1, Distance: 0, WD_LastBus: "2300", SAT_LastBus: "2300", SUN_LastBus: "2300" },
     ]);
     const res = await request(app).get("/api/lastbus?stops=16131,16009");
     expect(res.status).toBe(200);
@@ -277,5 +282,24 @@ describe("GET /api/driving expressway coverage", () => {
     const byCode = Object.fromEntries(res.body.expressways.map((e: { code: string }) => [e.code, e]));
     expect(byCode.AYE.source).toBe("bands");
     expect(byCode.PIE.source).toBe("estimate");
+  });
+});
+
+describe("GET /api/transit", () => {
+  it("rejects a malformed station code", async () => {
+    expect((await request(app).get("/api/transit?stations=XX1")).status).toBe(400);
+  });
+
+  it("reports failed feeds as unknown, never as normal", async () => {
+    const lta = vi.mocked(await import("../integrations/ltaClient.js"));
+    lta.fetchTrainAlerts.mockRejectedValueOnce(new Error("down"));
+    lta.fetchStationCrowd.mockRejectedValueOnce(new Error("down"));
+    lta.fetchCrowdForecast.mockResolvedValueOnce([]);
+    lta.fetchFreeTaxis.mockRejectedValueOnce(new Error("down"));
+    const res = await request(app).get("/api/transit?stations=EW23");
+    expect(res.status).toBe(200);
+    expect(res.body.alerts).toBeNull();
+    expect(res.body.taxisWithin1km).toBeNull();
+    expect(res.body.stations).toEqual([{ code: "EW23", now: "unknown", forecast: [] }]);
   });
 });

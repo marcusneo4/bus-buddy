@@ -13,6 +13,11 @@ import {
   fetchTrafficSpeedBands,
   fetchEstTravelTimes,
   fetchBusRoutes,
+  fetchBusStops,
+  fetchTrainAlerts,
+  fetchStationCrowd,
+  fetchCrowdForecast,
+  fetchFreeTaxis,
 } from "../integrations/ltaClient.js";
 import { fetchWeather } from "../integrations/weatherClient.js";
 import { normalizeServices } from "../domain/normalizeBusArrival.js";
@@ -24,6 +29,8 @@ import {
   prioritizeCameras,
 } from "../domain/driving.js";
 import { lastBusByStop } from "../domain/lastBus.js";
+import { routePathsForStops } from "../domain/busRoutePaths.js";
+import { lineOf, stationForecast, stationNow, taxisWithin } from "../domain/transit.js";
 import { TtlCache } from "../lib/cache.js";
 import { env } from "../config/env.js";
 
@@ -168,6 +175,94 @@ router.get(
       console.error(`${ROUTE_TAG} /api/lastbus failed:`, message);
       res.status(502).json({ error: "Last bus data temporarily unavailable" });
     }
+  })
+);
+
+/** Route paths and stop names for live tracking. Changes rarely, so the CDN keeps it a day. */
+router.get(
+  "/routes",
+  wrapAsync(async (req: Request, res: Response) => {
+    const parsed = lastBusStopsSchema.safeParse(req.query.stops);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid query parameters",
+        details: parsed.error.issues.map((issue) => issue.message),
+      });
+      return;
+    }
+    try {
+      const [rows, busStops] = await Promise.all([
+        cache.getOrLoad(LASTBUS_CACHE_KEY, () => fetchBusRoutes(), LASTBUS_CACHE_TTL_MS),
+        cache.getOrLoad("busstops", () => fetchBusStops(), LASTBUS_CACHE_TTL_MS),
+      ]);
+      res.setHeader("Cache-Control", "public, s-maxage=86400, stale-while-revalidate=86400");
+      res.json(routePathsForStops(rows, busStops, parsed.data));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`${ROUTE_TAG} /api/routes failed:`, message);
+      res.status(502).json({ error: "Route data temporarily unavailable" });
+    }
+  })
+);
+
+const stationsSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.split(",").map((code) => code.trim().toUpperCase()))
+  .pipe(
+    z
+      .array(z.string().regex(/^(EW|NS|CC|NE|DT|TE)\d{1,2}$/, "each station must look like EW23"))
+      .min(1)
+      .max(6)
+  );
+
+/**
+ * Trains and taxis: ?stations=EW23,CC24. Each part fails on its own (null / "unknown"),
+ * so a broken feed is never shown as "normal service".
+ */
+router.get(
+  "/transit",
+  wrapAsync(async (req: Request, res: Response) => {
+    const parsed = stationsSchema.safeParse(req.query.stations);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid query parameters",
+        details: parsed.error.issues.map((issue) => issue.message),
+      });
+      return;
+    }
+    const lines = [...new Set(parsed.data.map(lineOf).filter((l): l is string => l !== null))];
+    const orNull = <T>(what: string, promise: Promise<T>): Promise<T | null> =>
+      promise.catch((error: unknown) => {
+        console.warn(`${ROUTE_TAG} /api/transit ${what} failed:`, error instanceof Error ? error.message : error);
+        return null;
+      });
+
+    const [alerts, taxis, crowd, forecast] = await Promise.all([
+      orNull("alerts", cache.getOrLoad("transit:alerts", () => fetchTrainAlerts(), 60_000)),
+      orNull("taxis", cache.getOrLoad("transit:taxis", () => fetchFreeTaxis(), 60_000)),
+      Promise.all(
+        lines.map((l) => orNull(`crowd ${l}`, cache.getOrLoad(`transit:pcd:${l}`, () => fetchStationCrowd(l), 5 * 60_000)))
+      ),
+      Promise.all(
+        lines.map((l) => orNull(`forecast ${l}`, cache.getOrLoad(`transit:pcdf:${l}`, () => fetchCrowdForecast(l), 3600_000)))
+      ),
+    ]);
+
+    const now = Date.now();
+    res.json({
+      fetchedAt: new Date(now).toISOString(),
+      alerts,
+      stations: parsed.data.map((code) => {
+        const i = lines.indexOf(lineOf(code) ?? "");
+        return {
+          code,
+          now: stationNow(code, crowd[i] ?? []),
+          forecast: stationForecast(code, forecast[i] ?? [], now),
+        };
+      }),
+      taxisWithin1km: taxis && taxis.length > 0 ? taxisWithin(taxis, env.SINGAPORE_LAT, env.SINGAPORE_LON, 1) : null,
+    });
   })
 );
 

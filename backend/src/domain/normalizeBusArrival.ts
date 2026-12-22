@@ -10,6 +10,14 @@ export interface ArrivalSlot {
   crowdLevel: CrowdLevel;
   busType: BusType;
   isMonitored: boolean;
+  /** Bus GPS position. Null when LTA has no fix (it sends 0,0). */
+  lat: number | null;
+  lon: number | null;
+  /** Where this bus ends its trip; tells the two directions of a service apart. */
+  destCode: string | null;
+  /** 1 normally; 2 when a loop service passes this stop a second time. */
+  visit: number;
+  wheelchair: boolean;
 }
 
 export interface NormalizedService {
@@ -45,12 +53,20 @@ function normalizeSlot(slot: LtaBusArrivalSlot): ArrivalSlot {
       minutesAway = Math.round(diffMs / 60_000);
     }
   }
+  const lat = Number(slot.Latitude);
+  const lon = Number(slot.Longitude);
+  const hasFix = lat > 1 && lat < 2 && lon > 103 && lon < 105;
   return {
     estimatedArrival: arrival,
     minutesAway,
     crowdLevel: mapCrowd(slot.Load),
     busType: mapBusType(slot.Type),
     isMonitored: slot.Monitored === 1,
+    lat: hasFix ? lat : null,
+    lon: hasFix ? lon : null,
+    destCode: slot.DestinationCode || null,
+    visit: Number(slot.VisitNumber) === 2 ? 2 : 1,
+    wheelchair: slot.Feature === "WAB",
   };
 }
 

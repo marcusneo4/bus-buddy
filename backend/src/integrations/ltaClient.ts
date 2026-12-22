@@ -3,6 +3,11 @@ import { env } from "../config/env.js";
 export interface LtaBusRoute {
   ServiceNo: string;
   BusStopCode: string;
+  /** 1 or 2; loop services only have 1 */
+  Direction: number;
+  StopSequence: number;
+  /** km from the first stop */
+  Distance: number;
   WD_LastBus: string;
   SAT_LastBus: string;
   SUN_LastBus: string;
@@ -328,4 +333,103 @@ export async function fetchBusRoutes(): Promise<LtaBusRoute[]> {
     if (done) return rows;
   }
   throw new Error("LTA BusRoutes did not end within the page limit");
+}
+
+export interface LtaBusStop {
+  BusStopCode: string;
+  RoadName: string;
+  Description: string;
+  Latitude: number;
+  Longitude: number;
+}
+
+/** Every bus stop in Singapore (about 5k rows), in one parallel batch per 8 pages. */
+export async function fetchBusStops(): Promise<LtaBusStop[]> {
+  const rows: LtaBusStop[] = [];
+  for (let first = 0; first < 40; first += 8) {
+    const batch = await Promise.all(
+      Array.from({ length: 8 }, (_, i) => ltaFetch<LtaBusStop>("/BusStops", (first + i) * 500))
+    );
+    for (const page of batch) {
+      rows.push(...page);
+      if (page.length < 500) return rows;
+    }
+  }
+  throw new Error("LTA BusStops did not end within the page limit");
+}
+
+// ── Trains and taxis ──────────────────────────────────────────────────────────
+
+export interface TrainAlerts {
+  disrupted: boolean;
+  lines: string[];
+  /** Which part of each line is affected. `stations` is empty when LTA doesn't say. */
+  segments: { line: string; stations: string[] }[];
+  message: string | null;
+}
+
+/** TrainServiceAlerts answers with a single object in `value`, not a list like the other sets. */
+export async function fetchTrainAlerts(): Promise<TrainAlerts> {
+  const res = await fetch(`${env.LTA_BASE_URL}/TrainServiceAlerts`, {
+    headers: { AccountKey: env.LTA_API_KEY },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error(`LTA API error: ${res.status} for /TrainServiceAlerts`);
+  return parseTrainAlerts(await res.json());
+}
+
+export function parseTrainAlerts(data: unknown): TrainAlerts {
+  const raw = isRecord(data) ? data.value : null;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  // Never report "normal" from a reply that doesn't say so.
+  if (!isRecord(value) || value.Status === undefined) throw new Error("LTA TrainServiceAlerts: no Status");
+  const segments = Array.isArray(value.AffectedSegments) ? value.AffectedSegments : [];
+  const messages = Array.isArray(value.Message) ? value.Message : [];
+  const lines = segments.map((s) => (isRecord(s) ? asString(s.Line) : "")).filter(Boolean);
+  const parts = segments
+    .filter(isRecord)
+    .map((s) => ({ line: asString(s.Line), stations: asString(s.Stations).toUpperCase().match(/[A-Z]{2}\d{1,2}/g) ?? [] }))
+    .filter((s) => s.line);
+  const newest = messages.find((m) => isRecord(m) && asString(m.Content));
+  return {
+    disrupted: Number(value.Status) !== 1,
+    lines: [...new Set(lines)],
+    segments: parts,
+    message: isRecord(newest) ? asString(newest.Content) : null,
+  };
+}
+
+export interface LtaStationCrowd {
+  Station: string;
+  CrowdLevel: string;
+}
+export async function fetchStationCrowd(line: string): Promise<LtaStationCrowd[]> {
+  return ltaFetch<LtaStationCrowd>(`/PCDRealTime?TrainLine=${encodeURIComponent(line)}`);
+}
+
+export interface LtaCrowdForecastDay {
+  Date: string;
+  Stations: { Station: string; Interval: { Start: string; CrowdLevel: string }[] }[];
+}
+export async function fetchCrowdForecast(line: string): Promise<LtaCrowdForecastDay[]> {
+  return ltaFetch<LtaCrowdForecastDay>(`/PCDForecast?TrainLine=${encodeURIComponent(line)}`);
+}
+
+export interface LtaTaxi {
+  Latitude: number;
+  Longitude: number;
+}
+/** Position of every taxi free for hire right now. */
+export async function fetchFreeTaxis(): Promise<LtaTaxi[]> {
+  const rows: LtaTaxi[] = [];
+  for (let first = 0; first < 24; first += 6) {
+    const batch = await Promise.all(
+      Array.from({ length: 6 }, (_, i) => ltaFetch<LtaTaxi>("/Taxi-Availability", (first + i) * 500))
+    );
+    for (const page of batch) {
+      rows.push(...page);
+      if (page.length < 500) return rows;
+    }
+  }
+  return rows;
 }
