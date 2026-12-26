@@ -173,10 +173,12 @@
   .veh svg { display: block; overflow: visible; }
   .veh b { font: 400 25px/1 var(--display); color: var(--paint); margin: 0 0 5px 7px; white-space: nowrap; }
   .veh b small { font: 700 14px var(--text); margin-left: 3px; }
+  .veh b i { display: block; margin-top: 2px; font: 700 14px/1 var(--text); font-style: normal; color: var(--haze); }
+  .veh.next b i { font-size: 16px; color: var(--paint); }
   .veh.next b { font-size: 32px; }
-  .veh.missed { opacity: .55; }
+  .veh.missed svg { opacity: .55; }
   .veh.missed .body { fill: #8a939a; } .veh.missed .skirt { fill: #6f787f; } .veh.missed .glass { fill: #c2cacf; }
-  .veh.missed b { font-size: 20px; }
+  .veh.missed b { font-size: 20px; color: var(--haze); }
 
   /* Bus drawing: body, windows with the actual crowd in them */
   .body { fill: var(--bus); } .skirt { fill: var(--bus-low); } .glass { fill: var(--glass); }
@@ -482,7 +484,7 @@
     .cell { width: 100%; padding: 7px 12px; border: 0; }
     .say { flex: 1; }
     .lane { min-height: 62px; }
-    .veh b { font-size: 22px; } .veh.next b { font-size: 27px; }
+    .veh b { font-size: 22px; } .veh.next b { font-size: 27px; } .veh b i, .veh.next b i { font-size: 12px; }
     main { background: var(--tar); }
     #scene .win { display: none; }
     .cell { background: var(--pave); }
@@ -1127,14 +1129,16 @@
       var edge = 0;   // catchable buses never overlap; ones you've missed sit where they are
       ref.vehs.forEach(function (v, i) {
         var m = minutesUntil(arr[i].at, now), missed = ti === -1 || i < ti, whole = Math.max(0, Math.floor(m));
-        var w = (BUS_BOX[arr[i].type] || BUS_BOX.single)[0] * unit + (i === ti ? (arr[i].live ? 74 : 90) : arr[i].live ? 44 : 58);
+        var w = (BUS_BOX[arr[i].type] || BUS_BOX.single)[0] * unit + (i === ti ? (arr[i].live ? 74 : 90) : arr[i].live ? 66 : 70);
         var x = laneX(m, usable());
         if (!missed) { x = Math.max(x, edge); edge = x + w; }
-        var hide = m < -0.7 || (!missed && i !== ti && x + w - 14 > laneW);
+        var hide = m < -0.7 || (!missed && i !== ti && x + w - 6 > laneW);
         var c = "veh" + (v.classList.contains("glide") ? " glide" : "") + (missed ? " missed" : i === ti ? " next" : "") + (arr[i].live ? "" : " ghost");
         if (ref.last["c" + i] !== c) { v.className = c; v.style.zIndex = missed ? 1 : 3 - i + 1; ref.last["c" + i] = c; }
         if (v.hidden !== hide) v.hidden = hide;
-        put(ref, "t" + i, v.lastChild, whole <= 0 ? "Arr" : minText(whole, arr[i].live) + (i === ti ? "<small>min</small>" : ""), true);
+        // Minutes, then the clock time it reaches the stop.
+        put(ref, "t" + i, v.lastChild, (whole <= 0 ? "Arr" : minText(whole, arr[i].live) + (i === ti || missed ? "<small>min</small>" : "")) +
+          "<i>" + timeText(Date.parse(arr[i].at)) + "</i>", true);
         // Under a pixel of movement isn't worth a repaint on the Pi.
         if (ref.last["x" + i] === undefined || Math.abs(ref.last["x" + i] - x) >= 1) { v.style.transform = "translateX(" + x.toFixed(1) + "px)"; ref.last["x" + i] = x; }
       });
