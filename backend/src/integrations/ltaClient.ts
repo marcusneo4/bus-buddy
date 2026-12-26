@@ -152,10 +152,16 @@ const LTA_TRAFFIC_TIMEOUT_MS = 20_000;
 async function ltaFetch<T>(path: string, skip = 0): Promise<T[]> {
   const sep = path.includes("?") ? "&" : "?";
   const url = `${env.LTA_BASE_URL}${path}${skip > 0 ? `${sep}$skip=${skip}` : ""}`;
-  const res = await fetch(url, {
-    headers: { AccountKey: env.LTA_API_KEY },
-    signal: AbortSignal.timeout(LTA_TRAFFIC_TIMEOUT_MS),
-  });
+  // DataMall throws passing 500s (seen on /BusStops), so server errors get two more tries.
+  let res: Response;
+  for (let attempt = 1; ; attempt++) {
+    res = await fetch(url, {
+      headers: { AccountKey: env.LTA_API_KEY },
+      signal: AbortSignal.timeout(LTA_TRAFFIC_TIMEOUT_MS),
+    });
+    if (res.status < 500 || attempt === 3) break;
+    await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+  }
   if (!res.ok) {
     throw new Error(`LTA API error: ${res.status} ${res.statusText} for ${path}`);
   }

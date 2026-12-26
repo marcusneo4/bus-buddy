@@ -109,11 +109,11 @@
   /* ── Stop tabs ── */
   .tabs { display: flex; align-items: stretch; flex: none; background: var(--pave-2); padding: 0 6px; }
   .tab {
-    position: relative; flex: 1; min-width: 0; min-height: 46px; padding: 5px 6px 7px; color: var(--ink-2);
+    position: relative; flex: 1; min-width: 0; min-height: 48px; padding: 5px 6px 7px; color: var(--ink-2);
     font-size: 15px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tab small { display: block; font-size: 13px; font-weight: 500; }
-  .tab[aria-selected="true"] { color: var(--ink); background: var(--pave); border-radius: 10px 10px 0 0; margin-top: 4px; min-height: 42px; padding-top: 3px; }
+  .tab[aria-selected="true"] { color: var(--ink); background: var(--pave); border-radius: 10px 10px 0 0; margin-top: 4px; min-height: 44px; padding-top: 3px; }
   .tab::after {
     content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 4px; border-radius: 3px 3px 0 0;
     background: var(--ink); transform: scaleX(0); transform-origin: left center;
@@ -135,9 +135,9 @@
   main { background: linear-gradient(90deg, var(--pave) var(--left), var(--tar) var(--left)); }
   .road1 { display: flex; flex-direction: column; min-height: 100%; }
   .axis { flex: none; height: 24px; margin-left: var(--left); position: relative; color: var(--haze); font-size: 13px; background: var(--tar-2); }
-  .axis span { position: absolute; top: 3px; white-space: nowrap; }
+  .axis > span { position: absolute; top: 3px; white-space: nowrap; }
   .axis .walk { top: 2px; padding: 1px 8px; border-radius: 6px; background: var(--lane); color: var(--black); font-size: 13px; line-height: 1.3; font-weight: 700; transform: translateX(-100%); position: absolute; white-space: nowrap; display: flex; align-items: center; gap: 4px; z-index: 2; }
-  .axis .walk::after { content: ""; position: absolute; inset: -11px -8px; }
+  .axis .walk::after { content: ""; position: absolute; inset: -13px -8px; }
   .axis .walk svg { width: 11px; height: 11px; }
   .axis.edit { height: 50px; margin-left: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--lane); color: var(--black); font-size: 16px; }
   .axis.edit p { font-weight: 700; padding: 0 6px; } .axis.edit b { display: inline-block; min-width: 74px; font: 400 25px/1 var(--display); text-align: center; }
@@ -331,7 +331,9 @@
   .dir { color: var(--haze); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dir b { font: 400 21px/1 var(--display); color: var(--chalk); margin-left: 5px; }
   .chip { justify-self: end; max-width: 100%; padding: 2px 7px; border-radius: 4px; border: 1.5px solid var(--lane);
-          font-size: 13px; font-weight: 700; color: var(--lane); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          font-size: 13px; font-weight: 700; color: var(--lane); line-height: 1.1; text-align: right; }
+  .chip.bad { background: var(--signal); border-color: var(--signal); color: var(--black); }
+  .chip.minor { border-color: var(--seam); color: var(--haze); }
   .chip:empty { display: none; }
   .roadNote { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; padding: 6px 18px 6px 14px;
               background: var(--kerb); color: var(--haze); font-size: 15px; border-left: 6px solid var(--lane); }
@@ -344,6 +346,7 @@
   .roads.dense .badge { font-size: 19px; line-height: 1.1; }
   .roads.dense .st b { font-size: 17px; padding-top: 0; padding-bottom: 0; }
   .roads.dense .dir b { font-size: 19px; }
+  .roads.dense .chip { font-size: 11.5px; line-height: 1; padding-top: 1px; padding-bottom: 1px; }
   .roads.dense .roadNote { padding-top: 3px; padding-bottom: 3px; }
 
   /* ── Checkpoints page: one live photo per checkpoint ── */
@@ -357,38 +360,50 @@
                          background: var(--black); color: var(--chalk); font-size: 14px; font-weight: 700; }
   .camBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .seg { display: flex; padding: 3px; gap: 2px; border-radius: 7px; background: var(--kerb); }
-  .seg button { min-height: 32px; padding: 3px 12px; border-radius: 5px; color: var(--haze); font-size: 15px; font-weight: 700; }
+  .seg button { min-height: 44px; padding: 3px 12px; border-radius: 5px; color: var(--haze); font-size: 15px; font-weight: 700; }
   .seg button[aria-pressed="true"] { background: var(--lane); color: var(--black); }
   .camMeta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 6px 2px 0; color: var(--haze); font-size: 15px; white-space: nowrap; }
   .camTrip { overflow: hidden; text-overflow: ellipsis; }
   .camTrip b { color: var(--chalk); font: 400 24px/1 var(--display); margin-left: 4px; }
 
   /* ── Shuttle page: the condo loop as a route-map ring ── */
-  .loop { display: flex; align-items: center; gap: 6px; height: 100%; min-height: 300px; padding: 2px 22px 2px 26px; }
-  .loop svg { overflow: visible; flex: none; width: 380px; height: 300px; }
-  .loop .track { fill: none; stroke: var(--seam); stroke-width: 18; }
-  .loop .done { fill: none; stroke: var(--lane); stroke-width: 18; }
+  .loop { display: flex; align-items: center; gap: 14px; height: 100%; min-height: 300px; padding: 4px 16px 4px 8px; }
+  .loop > svg { overflow: visible; flex: none; width: 400px; height: 300px; }
+  .loop path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .loop .bevel { stroke: #0b0d10; stroke-width: 30; }
+  .loop .kerb { stroke: #7d8792; stroke-width: 28; }
+  .loop .track { stroke: var(--seam); stroke-width: 22; }
+  .loop .done { stroke: var(--lane); stroke-width: 22; stroke-linecap: butt; }
+  .loop .centre { stroke: var(--paint); stroke-width: 2; stroke-dasharray: 7 9; opacity: .75; }
   .loop .stop { fill: var(--plate); stroke: var(--black); stroke-width: 4; }
-  .loop .stop.home { stroke-width: 5; }
-  .loop .nm { fill: var(--chalk); font: 700 14px var(--text); }
+  .loop .stop.home { fill: var(--verge); }
+  .loop .nm { fill: var(--chalk); font: 700 13.5px var(--text); }
   .loop .eta { fill: var(--lane); font: 400 16px var(--display); }
   .loop .passed .eta, .loop .passed .nm { fill: var(--dusk); }
-  .loop .cBig { fill: var(--chalk); font: 400 60px var(--display); }
-  .loop .cUnit { fill: var(--chalk); font: 400 22px var(--display); }
-  .loop .cCap { fill: var(--haze); font: 700 15px var(--text); }
+  .loop .cBig { fill: var(--chalk); font: 400 48px var(--display); }
+  .loop .cUnit { fill: var(--chalk); font: 400 20px var(--display); }
+  .loop .cCap { fill: var(--haze); font: 700 12px var(--text); }
   #shuttleBus circle { fill: var(--lane); stroke: var(--black); stroke-width: 3; }
   #shuttleBus use { color: var(--black); }
   #shuttleBus.off circle { fill: var(--dusk); }
-  .loopInfo { min-width: 0; }
-  .loopInfo .phase { color: var(--haze); font-size: 16px; font-weight: 700; }
-  .loopInfo h2 { font: 400 36px/1.02 var(--display); margin: 4px 0 16px; }
+  .loopInfo { flex: 1; min-width: 0; }
+  /* The one answer: when to walk out. Green: plenty of time. Yellow: soon. Red: now. */
+  .leave { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 8px; padding: 8px 14px 10px; border-radius: 12px; background: var(--verge); color: var(--black); }
+  .leave.soon { background: var(--lane); } .leave.go { background: var(--signal); }
+  .leave p { grid-column: 1; }
+  .leave .lvLbl, .leave .lvCap { font-size: 15px; font-weight: 700; }
+  .leave .lvBig { font: 400 46px/1.05 var(--display); white-space: nowrap; }
+  .lvBell { grid-column: 2; grid-row: 1 / 4; align-self: center; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; min-height: 58px; justify-content: center; border-radius: 10px; background: var(--black); color: #fff; font-size: 13px; font-weight: 700; }
+  .lvBell svg { width: 22px; height: 22px; } .lvBell[aria-pressed="true"] { background: #fff; color: var(--black); }
+  .loopInfo .phase { color: var(--haze); font-size: 14px; font-weight: 700; margin-top: 10px; }
+  .loopInfo h2 { font: 400 23px/1.1 var(--display); margin: 2px 0 10px; }
   .loopInfo h2.moving { color: var(--lane); }
   .loopInfo h2.boarding { color: var(--verge); }
-  .loopInfo .nextLbl { color: var(--haze); font-size: 15px; font-weight: 700; }
-  .loopInfo ul { list-style: none; display: flex; gap: 8px; margin: 6px 0 16px; flex-wrap: wrap; }
+  .loopInfo .nextLbl { color: var(--haze); font-size: 14px; font-weight: 700; }
+  .loopInfo ul { list-style: none; display: flex; gap: 8px; margin: 4px 0 8px; flex-wrap: wrap; }
   .loopInfo li { padding: 2px 10px 1px; border-radius: 5px; background: var(--plate); color: var(--black);
-                 font: 400 24px/1.1 var(--display); box-shadow: inset 0 0 0 1.5px var(--plate-edge), 0 2px 0 rgba(0,0,0,.28); }
-  .loopInfo .lastRun { color: var(--haze); font-size: 16px; }
+                 font: 400 21px/1.1 var(--display); box-shadow: inset 0 0 0 1.5px var(--plate-edge), 0 2px 0 rgba(0,0,0,.28); }
+  .loopInfo .lastRun { color: var(--haze); font-size: 14px; }
   .loopInfo .lastRun b { color: var(--chalk); }
 
 
@@ -399,6 +414,7 @@
   .nav small { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; }
   .nav button[aria-current="page"] { color: var(--ink); background: var(--pave); }
   .nav .alert small { color: #c0281c; font-weight: 700; } .dark .nav .alert small { color: var(--signal); }
+  .nav .soon small { justify-self: start; padding: 0 5px; border-radius: 4px; background: var(--lane); color: var(--black); font-weight: 700; }
 
   #toast {
     position: fixed; left: 50%; bottom: 66px; transform: translate(-50%, 12px); opacity: 0; z-index: 5;
@@ -480,10 +496,11 @@
     .tfoot { flex-direction: column; } .lta { border-left: 0; padding-top: 0 !important; } .lta span { -webkit-line-clamp: 2; }
     .nav { padding-left: 0; padding-right: 0; }
     .nav button { flex-direction: column; gap: 2px; font-size: 12px; min-height: 54px; text-align: center; }
-    .nav small { display: none; } .nav .alert small { display: block; font-size: 11px; }
+    .nav small { display: none; } .nav .alert small, .nav .soon small { display: block; font-size: 11px; }
+    .nav .soon small { justify-self: center; max-width: 100%; padding: 0 2px; font-size: 10px; letter-spacing: -.2px; white-space: nowrap; }
     #ring b { font-size: 44px; }
     /* No height cap here: a road is two or three lines tall on a phone */
-    .road { flex: none; max-height: none; grid-template-columns: 90px minmax(0, 1fr); gap: 3px 10px; padding: 6px 10px; }
+    .road { flex: none; max-height: none; grid-template-columns: 104px minmax(0, 1fr); gap: 3px 10px; padding: 6px 10px; }
     .road .badge { grid-area: 1 / 1; min-width: 56px; font-size: 19px; }
     .road .st { grid-area: 2 / 1; gap: 4px; }
     .road .st b { min-width: 56px; padding: 0 5px; font-size: 15px; }
@@ -493,8 +510,9 @@
     .roadNote { padding: 6px 10px; font-size: 13px; }
     .roadNote span:first-child { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .cams { grid-template-columns: 1fr; }
-    .loop { flex-direction: column; height: auto; padding: 8px 14px 14px; }
-    .loop svg { width: 100%; max-width: 380px; height: auto; }
+    .loop { flex-direction: column; height: auto; gap: 6px; padding: 10px 12px 14px; }
+    .loop > svg { order: 2; width: 100%; max-width: 420px; height: auto; }
+    .loopInfo { width: 100%; flex: none; }
   }
 </style>
 </head>
@@ -566,7 +584,7 @@
     staleMs: 3 * 60000,        // warn after 3 min without fresh data
     timeoutMs: 10000,
     goWindowMin: 5,            // leave within 5 min => "Leave now"
-    rotateMs: 10000,           // auto-switch between the two main stops
+    rotateMs: 15000,           // auto-switch between the two main stops
     rotatePauseMs: 60000,      // after a tap, hold the chosen stop this long
     rotateStops: ["16131", "17019"],
     sleepFromHour: 1,          // 1 am …
@@ -582,7 +600,7 @@
       { code: "17019", label: "Varsity Pk",         short: "Varsity Pk",  walk: 6 },
       { code: "17011", label: "Opp Varsity Pk",     short: "Opp Varsity", walk: 7 }
     ],
-    shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20 },
+    shuttle: { firstDep: 6 * 60, lastDep: 19 * 60 + 30, everyMin: 30, loopMin: 20, walkMin: 5 },   // walkMin: home to the pickup point
     // The bus board is always home; the other pages return to it when left alone.
     pages: [
       { id: "bus", label: "Buses", icon: "bus" },
@@ -915,20 +933,24 @@
   }
 
   // Route paths change a few times a year: one request a day, kept on the device for offline starts.
-  var routesTimer = null, ROUTES_STORE = "busBuddyRoutes_v1";
+  var routesTimer = null, routesWait = 15000, ROUTES_STORE = "busBuddyRoutes_v1";
   function pollRoutes() {
     clearTimeout(routesTimer);
     var q = CONFIG.stops.map(function (s) { return s.code; }).join(",");
     if (!state.routes) {
       try { var kept = JSON.parse(localStorage.getItem(ROUTES_STORE) || "null"); if (kept && kept.q === q) state.routes = kept.data; } catch (e) {}
     }
-    getJson(CONFIG.apiBase + "/routes?stops=" + encodeURIComponent(q), 30000).then(function (json) {
+    getJson(CONFIG.apiBase + "/routes?stops=" + encodeURIComponent(q), 60000).then(function (json) {
       if (!json || !json.routes || !json.stops) throw new Error("bad routes");
-      state.routes = json;
+      state.routes = json; routesWait = 15000; track.key = "";
       try { localStorage.setItem(ROUTES_STORE, JSON.stringify({ q: q, data: json })); } catch (e) {}
       routesTimer = setTimeout(pollRoutes, CONFIG.lastBusMs);
       tick();
-    }).catch(function () { routesTimer = setTimeout(pollRoutes, 5 * 60000); });   // the board works without it
+    }).catch(function () {   // the board works without it, so keep trying: 15 s, 30 s, 1 min … 5 min
+      routesTimer = setTimeout(pollRoutes, routesWait);
+      routesWait = Math.min(routesWait * 2, 5 * 60000);
+      if (state.page === "track") { track.key = ""; renderTrack(Date.now()); }
+    });
   }
 
   // ── Rendering ──────────────────────────────────────────────────────────────
@@ -968,8 +990,9 @@
     }
     if (id === "roads") return "Expressways";
     if (id === "checkpoints") return "Woodlands, Tuas";
-    var st = shuttleState(now);
-    return st.phase === "moving" ? "On the loop" : st.phase === "boarding" ? "In " + st.center.big + " min" : "From " + minToText(CONFIG.shuttle.firstDep);
+    var lv = leaveTimes(now)[0];
+    if (lv.tomorrow || lv.inMin > 90) return "From " + minToText(CONFIG.shuttle.firstDep);
+    return lv.inMin <= 0.5 ? "Leave now" : lv.inMin <= 5 ? "Leave in " + Math.ceil(lv.inMin) + " min" : "Leave " + minToText(lv.leave);
   }
   var navKey = "";
   function renderNav(now, force) {
@@ -978,7 +1001,7 @@
     if (key === navKey) return;
     navKey = key;
     els.nav.innerHTML = CONFIG.pages.map(function (p, i) {
-      return '<button type="button" data-page="' + p.id + '"' + (p.id === page ? ' aria-current="page"' : "") + (subs[i] === "Disruption" ? ' class="alert"' : "") +
+      return '<button type="button" data-page="' + p.id + '"' + (p.id === page ? ' aria-current="page"' : "") + (subs[i] === "Disruption" ? ' class="alert"' : p.id === "shuttle" && /^Leave (now|in )/.test(subs[i]) ? ' class="soon"' : "") +
         '><svg aria-hidden="true"><use href="#i-' + p.icon + '"/></svg><span>' + p.label + "<small>" + subs[i] + "</small></span></button>";
     }).join("");
   }
@@ -1140,6 +1163,7 @@
     if (night !== state.night) { state.night = night; document.body.classList.toggle("night", night); }
     paintSky(now);
     checkBell(now);
+    checkShuttleBell(now);
 
     if (state.page !== "bus" && now - state.idleAt >= (state.page === "track" ? CONFIG.trackIdleMs : CONFIG.idleReturnMs)) {
       state.rotatePausedUntil = 0;
@@ -1288,7 +1312,8 @@
         var types = Object.keys(inc).sort(function (a, b) { return (rank[a] === undefined ? 2 : rank[a]) - (rank[b] === undefined ? 2 : rank[b]); });
         var rest = types.slice(1).reduce(function (n, w) { return n + inc[w]; }, 0);
         var chips = types.length ? [incidentWord(types[0], inc[types[0]]) + (rest ? " +" + rest : "")] : [];
-        return { code: code, status: ex && ex.status, estimate: !!ex && ex.source === "estimate", dirs: dirs, chip: chips.join(", ") };
+        var sev = types[0] === "accident" ? "bad" : types[0] === "roadworks" ? "minor" : "";
+        return { code: code, status: ex && ex.status, estimate: !!ex && ex.source === "estimate", dirs: dirs, chip: chips.join(", "), sev: sev };
       }),
       note: incidentLine(incidents)
     };
@@ -1312,7 +1337,7 @@
           var dir = row.dirs[i];
           return '<span class="dir">' + (dir ? esc(titleCase(dir.farEndPoint).replace(/ (Interchange|Centre)$/i, "")) + "<b>" + Math.round(dir.totalMinutes) + "</b> min" : "") + "</span>";
         }).join("") +
-        '<span class="chip">' + esc(row.chip) + "</span></div>";
+        '<span class="chip ' + row.sev + '">' + esc(row.chip) + "</span></div>";
     }).join("") + '<p class="roadNote' + (/^No incidents/.test(r.note) ? " calm" : "") + '"><span>' + r.note + "</span><span>" + (roads.err ? "Couldn't refresh, " : "") + "as of " + hhmm(t.h, t.m) + "</span></p></div>";
   }
   function loadRoads() {
@@ -1477,75 +1502,121 @@
     return { phase: "boarding", minuteInLoop: 0, nextDeps: upcoming, label: "Leaves Varsity Park in " + wait + " min",
              loopStart: later[0], center: { big: String(wait), unit: "min", cap: "until it leaves" } };
   }
-  var LOOP = { cx: 190, cy: 158, r: 88 };
-  function loopPoint(min, r) {
-    var a = (min / CONFIG.shuttle.loopMin) * 2 * Math.PI;
-    return { x: LOOP.cx + r * Math.sin(a), y: LOOP.cy - r * Math.cos(a) };
-  }
-  // Route-map ring: grey track, yellow for the part already driven, white stop discs with
-  // each stop's time for this loop, and one big countdown in the middle.
-  function loopSvg() {
-    var c = LOOP, rot = "rotate(-90 " + c.cx + " " + c.cy + ")";
-    var out = '<svg viewBox="0 0 380 300" role="img" aria-label="Shuttle loop: Varsity Park, West Coast Market, Clementi Mall, West Coast Plaza">' +
-      '<circle class="track" cx="' + c.cx + '" cy="' + c.cy + '" r="' + c.r + '"/>' +
-      '<circle class="done" id="loopDone" cx="' + c.cx + '" cy="' + c.cy + '" r="' + c.r + '" pathLength="100" stroke-dasharray="0 100" transform="' + rot + '"/>';
-    LOOP_STOPS.forEach(function (st, i) {
-      var p = loopPoint(st.at, c.r), l = loopPoint(st.at, c.r + 24);
-      var anchor = Math.abs(l.x - c.cx) < 20 ? "middle" : l.x > c.cx ? "start" : "end";
-      var lines = st.lines.length;
-      // Top stop: name then time above the dot. Others: name lines then time, centred on the label point.
-      var lower = Math.cos(st.at / CONFIG.shuttle.loopMin * 2 * Math.PI) < -0.5;
-      if (lower) l = { x: l.x + 8, y: l.y };   // bottom stops: label starts below-right of the dot
-      var y0 = i === 0 ? l.y - 26 : lower ? l.y - 6 : l.y - ((lines + 1) * 17) / 2 + 13;
-      out += '<g class="stopG" data-i="' + i + '"><circle class="stop' + (i === 0 ? " home" : "") + '" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (i === 0 ? 14 : 11) + '"/>' +
-        '<text text-anchor="' + anchor + '">' + st.lines.map(function (line, j) {
-          return '<tspan class="nm" x="' + l.x.toFixed(1) + '" y="' + (y0 + j * 17).toFixed(1) + '">' + line + "</tspan>";
-        }).join("") + '<tspan class="eta" x="' + l.x.toFixed(1) + '" y="' + (y0 + lines * 17 + 1).toFixed(1) + '"></tspan></text></g>';
-    });
-    var top = loopPoint(0, c.r);
-    out += '<text text-anchor="middle"><tspan class="cBig" id="cBig" x="' + c.cx + '" y="' + (c.cy + 14) + '"></tspan><tspan class="cUnit" id="cUnit" dx="4"></tspan></text>' +
-      '<text text-anchor="middle" class="cCap" id="cCap" x="' + c.cx + '" y="' + (c.cy + 40) + '"></text>' +
-      '<g id="shuttleBus"><circle cx="' + top.x + '" cy="' + top.y + '" r="18"/>' +
-      '<use href="#deck-single" x="' + (top.x - 12) + '" y="' + (top.y - 6.5) + '" width="24" height="13"/></g></svg>';
+  // The buses you can still make, each with the time to walk out of the door.
+  function leaveTimes(now) {
+    var S = CONFIG.shuttle, t = sgt(now), mins = t.h * 60 + t.m + t.s / 60, out = [];
+    for (var day = 0; day < 2 && out.length < 3; day++)
+      for (var d = S.firstDep; d <= S.lastDep && out.length < 3; d += S.everyMin) {
+        var dep = d + day * 1440, leave = dep - S.walkMin;
+        if (leave >= mins - 1) out.push({ dep: dep, leave: leave, inMin: leave - mins, tomorrow: day > 0 });
+      }
     return out;
   }
-  var shuttle = { lastKey: "", lastBusAt: 0 };
+  // The route drawn as a bevelled rounded rectangle, driven clockwise from Varsity Park.
+  var LOOP = { x0: 96, y0: 62, x1: 304, y1: 236, r: 34 };
+  function loopPathD() {
+    var x0 = LOOP.x0, y0 = LOOP.y0, x1 = LOOP.x1, y1 = LOOP.y1, r = LOOP.r, a = " A" + r + " " + r + " 0 0 1 ";
+    return "M" + (x0 + r) + " " + y0 + " H" + (x1 - r) + a + x1 + " " + (y0 + r) + " V" + (y1 - r) + a + (x1 - r) + " " + y1 +
+      " H" + (x0 + r) + a + x0 + " " + (y1 - r) + " V" + (y0 + r) + a + (x0 + r) + " " + y0 + " Z";
+  }
+  function loopSvg() {
+    var d = loopPathD();
+    var out = '<svg viewBox="0 0 400 300" role="img" aria-label="Shuttle route: Varsity Park, West Coast Market, Clementi Mall, West Coast Plaza, then back">' +
+      '<path class="bevel" d="' + d + '" transform="translate(0 6)"/><path class="kerb" d="' + d + '"/><path class="track" d="' + d + '"/>' +
+      '<path class="done" id="loopDone" d="' + d + '" pathLength="100" stroke-dasharray="0 100"/><path class="centre" id="loopRail" d="' + d + '"/>';
+    LOOP_STOPS.forEach(function (st, i) {
+      out += '<g class="stopG" data-i="' + i + '"><circle class="stop' + (i === 0 ? " home" : "") + '" r="' + (i === 0 ? 13 : 10) + '"/><text>' +
+        st.lines.map(function (line) { return '<tspan class="nm">' + line + "</tspan>"; }).join("") + '<tspan class="eta"></tspan></text></g>';
+    });
+    var cx = (LOOP.x0 + LOOP.x1) / 2, cy = (LOOP.y0 + LOOP.y1) / 2;
+    out += '<text text-anchor="middle"><tspan class="cBig" id="cBig" x="' + cx + '" y="' + (cy + 6) + '"></tspan><tspan class="cUnit" id="cUnit" dx="4"></tspan></text>' +
+      '<text text-anchor="middle" class="cCap" id="cCap" x="' + cx + '" y="' + (cy + 28) + '"></text>' +
+      '<g id="shuttleBus"><circle r="17"/><use href="#deck-single" x="-12" y="-6.5" width="24" height="13"/></g></svg>';
+    return out;
+  }
+  // Stops sit on the route at their minute of the loop; labels go on the outside.
+  function placeStops(el) {
+    var path = el.querySelector("#loopRail"), total = path.getTotalLength();
+    var cx = (LOOP.x0 + LOOP.x1) / 2, cy = (LOOP.y0 + LOOP.y1) / 2;
+    Array.prototype.forEach.call(el.querySelectorAll(".stopG"), function (g) {
+      var p = path.getPointAtLength(total * LOOP_STOPS[+g.getAttribute("data-i")].at / CONFIG.shuttle.loopMin);
+      var c = g.querySelector("circle"), lines = g.querySelectorAll("tspan"), n = lines.length;
+      c.setAttribute("cx", p.x); c.setAttribute("cy", p.y);
+      // Outward: straight up or down from the top and bottom edges, sideways from the sides.
+      var top = p.y < LOOP.y0 + 4, bottom = p.y > LOOP.y1 - 4, side = !top && !bottom;
+      var x = side ? p.x + (p.x > cx ? 22 : -22) : p.x;
+      var y = top ? p.y - 22 - (n - 1) * 16 : bottom ? p.y + 30 : p.y - (n - 1) * 8 + 5;
+      g.querySelector("text").setAttribute("text-anchor", side ? (p.x > cx ? "start" : "end") : "middle");
+      Array.prototype.forEach.call(lines, function (line, j) { line.setAttribute("x", x); line.setAttribute("y", y + j * 16); });
+    });
+  }
+  var shuttle = { lastKey: "", lastBusAt: 0, bell: null };
+  function setText(el, sel, text) { var n = el.querySelector(sel); if (n.textContent !== text) n.textContent = text; }
   function renderShuttle(now) {
     var el = pageEl("shuttle"), st = shuttleState(now);
     if (!el.querySelector(".loop")) {
-      el.innerHTML = '<div class="loop">' + loopSvg() + '<div class="loopInfo"><p class="phase"></p><h2></h2><p class="nextLbl"></p><ul></ul><p class="lastRun"></p></div></div>';
+      el.innerHTML = '<div class="loop">' + loopSvg() + '<div class="loopInfo"><div class="leave" aria-live="polite"><p class="lvLbl"></p><p class="lvBig"></p><p class="lvCap"></p>' +
+        '<button type="button" class="lvBell"><svg aria-hidden="true"><use href="#i-bell"/></svg><span></span></button></div>' +
+        '<p class="phase"></p><h2></h2><p class="nextLbl">Later: leave home at</p><ul></ul><p class="lastRun"></p></div></div>';
       shuttle.lastKey = ""; shuttle.lastBusAt = 0;
+      placeStops(el);
+      el.querySelector(".lvBell").addEventListener("click", toggleShuttleBell);
     }
-    // Move the bus and the driven arc with two attribute changes every 5 s: no re-render.
+    // Move the bus and the driven part every 5 s without re-rendering.
     if (now - shuttle.lastBusAt >= 5000) {
       shuttle.lastBusAt = now;
       var frac = st.phase === "moving" ? st.minuteInLoop / CONFIG.shuttle.loopMin : 0;
-      var bus = el.querySelector("#shuttleBus");
-      bus.setAttribute("transform", "rotate(" + (frac * 360).toFixed(2) + " " + LOOP.cx + " " + LOOP.cy + ")");
+      var path = el.querySelector("#loopRail"), p = path.getPointAtLength(path.getTotalLength() * frac), bus = el.querySelector("#shuttleBus");
+      bus.setAttribute("transform", "translate(" + p.x.toFixed(1) + " " + p.y.toFixed(1) + ")");
       bus.setAttribute("class", st.phase === "before" || st.phase === "done" ? "off" : "");
       el.querySelector("#loopDone").setAttribute("stroke-dasharray", (frac * 100).toFixed(2) + " 100");
     }
-    var key = st.phase + "|" + st.label + "|" + st.center.big + "|" + st.nextDeps.join();
+    var times = leaveTimes(now), lv = times[0], go = lv.inMin <= 0.5, soon = lv.inMin <= 5;
+    var box = el.querySelector(".leave");
+    box.className = "leave" + (go ? " go" : soon ? " soon" : "");
+    setText(el, ".lvLbl", (lv.tomorrow ? "Tomorrow, leave home at" : go ? "Walk out now" : "Leave home at"));
+    setText(el, ".lvBig", go ? "Leave now" : minToText(lv.leave));
+    setText(el, ".lvCap", (go || lv.tomorrow || lv.inMin > 90 ? "" : "in " + Math.ceil(lv.inMin) + " min, ") + "for the " + minToText(lv.dep) + " bus");
+    var belled = shuttle.bell === lv.dep, btn = el.querySelector(".lvBell");
+    btn.hidden = go || lv.tomorrow;
+    setText(el, ".lvBell span", belled ? "Bell is set" : "Ring me");
+    btn.setAttribute("aria-pressed", belled ? "true" : "false");
+    var key = st.phase + "|" + st.label + "|" + st.center.big + "|" + times.map(function (x) { return x.leave; }).join();
     if (key === shuttle.lastKey) return;
     shuttle.lastKey = key;
-    var phase = { before: "Not running yet", moving: "On the loop now", boarding: "Waiting at Varsity Park", done: "Done for today" }[st.phase];
-    el.querySelector(".phase").textContent = phase;
+    setText(el, ".phase", "Bus now: " + { before: "not running yet", moving: "on the loop", boarding: "waiting at Varsity Park", done: "done for today" }[st.phase]);
     var h2 = el.querySelector("h2");
     h2.textContent = st.label; h2.className = st.phase === "moving" || st.phase === "boarding" ? st.phase : "";
-    el.querySelector("#cBig").textContent = st.center.big;
-    el.querySelector("#cUnit").textContent = st.center.unit;
-    el.querySelector("#cCap").textContent = st.center.cap;
+    setText(el, "#cBig", st.center.big);
+    setText(el, "#cUnit", st.center.unit);
+    setText(el, "#cCap", st.center.cap);
     // Stop times for the loop on screen: this one while moving, otherwise the next one.
     Array.prototype.forEach.call(el.querySelectorAll(".stopG"), function (g) {
       var stop = LOOP_STOPS[+g.getAttribute("data-i")];
       var passed = st.phase === "moving" && stop.at > 0 && stop.at < st.minuteInLoop - 0.5;
-      var text = stop.at === 0 && st.phase === "moving" ? "back " + st.backAt : minToText(st.loopStart + stop.at);
       g.setAttribute("class", "stopG" + (passed ? " passed" : ""));
-      g.querySelector(".eta").textContent = text;
+      g.querySelector(".eta").textContent = stop.at === 0 && st.phase === "moving" ? "back " + st.backAt : minToText(st.loopStart + stop.at);
     });
-    el.querySelector(".nextLbl").textContent = st.phase === "done" ? "Tomorrow from Varsity Park" : "Next from Varsity Park";
-    el.querySelector("ul").innerHTML = st.nextDeps.map(function (d) { return "<li>" + d + "</li>"; }).join("");
-    el.querySelector(".lastRun").innerHTML = "Last run <b>" + minToText(CONFIG.shuttle.lastDep) + "</b>";
+    el.querySelector("ul").innerHTML = times.slice(1).map(function (x) { return "<li>" + minToText(x.leave) + (x.tomorrow && !times[0].tomorrow ? " tomorrow" : "") + "</li>"; }).join("");
+    el.querySelector(".lastRun").innerHTML = "Last bus <b>" + minToText(CONFIG.shuttle.lastDep) + "</b>";
+  }
+  function toggleShuttleBell() {
+    var lv = leaveTimes(Date.now())[0];
+    if (shuttle.bell === lv.dep) { shuttle.bell = null; if (!state.bell) dropLock(); toast("Bell off"); }
+    else {
+      unlockSound();
+      shuttle.bell = lv.dep; ding(); holdScreen(function () { return shuttle.bell !== null || !!state.bell; });
+      toast("I'll ring at " + minToText(lv.leave) + ". Keep this page open.");
+    }
+    renderShuttle(Date.now());
+  }
+  function checkShuttleBell(now) {
+    if (shuttle.bell === null) return;
+    var t = sgt(now), mins = t.h * 60 + t.m + t.s / 60, leave = shuttle.bell - CONFIG.shuttle.walkMin;
+    if (mins < leave) return;
+    var dep = shuttle.bell;
+    shuttle.bell = null; if (!state.bell) dropLock();
+    if (mins < dep) ringNow("Shuttle", "for the " + minToText(dep) + " bus, " + CONFIG.shuttle.walkMin + " min walk");
   }
   PAGES.shuttle = {
     enter: function () { shuttle.lastBusAt = 0; renderShuttle(Date.now()); },
@@ -1751,7 +1822,7 @@
 
   function drawMap(el, route, t, pos) {
     var a = t.a, no = t.svc.no, home = stopInfo(track.stop), W = el.clientWidth, H = el.clientHeight;
-    if (!home || !W || !H) { el.innerHTML = '<p class="none">The map appears once the route has loaded.</p>'; return; }
+    if (!home || !W || !H) { el.innerHTML = '<p class="none">' + (state.routes ? "LTA has no route map for this bus." : "Loading the route. LTA can be slow, so this keeps trying.") + "</p>"; return; }
     var shape = shapeFor(no, track.stop, route), hasBus = a.lat !== null, whole = track.whole && !!route;
     // What has to fit: the whole route, or just the stretch between the bus and your stop.
     var here = null, last = route ? route.path.length - 1 : 0;
@@ -1884,17 +1955,21 @@
   function isBelled(stop, no, a) { var b = state.bell; return !!b && b.stop === stop && b.no === no && Math.abs(Date.parse(a.at) - b.at) < 1000; }
   function toggleBell(stop, no, a) {
     if (isBelled(stop, no, a)) { clearBell(); toast("Bell off"); return; }
-    try {   // browsers only allow sound after a tap, and this is one
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.resume) audio.resume();
-    } catch (e) { audio = null; }
+    unlockSound();
     state.bell = { stop: stop, no: no, at: Date.parse(a.at) };
     ding();
-    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { wakeLock = l; if (!state.bell) dropLock(); }, function () {});
+    holdScreen(function () { return !!state.bell || shuttle.bell !== null; });
     toast("Bell set for the " + no + ". Keep this page open.");
   }
   function dropLock() { if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; } }
-  function clearBell() { state.bell = null; dropLock(); }
+  function clearBell() { state.bell = null; if (shuttle.bell === null) dropLock(); }
+  function unlockSound() {   // browsers only allow sound after a tap
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.resume) audio.resume(); }
+    catch (e) { audio = null; }
+  }
+  function holdScreen(still) {
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { dropLock(); wakeLock = l; if (!still()) dropLock(); }, function () {});
+  }
   function stopRing() { clearInterval(dingTimer); $("ring").classList.remove("on"); }
   function checkBell(now) {
     var b = state.bell;
@@ -1907,14 +1982,20 @@
     if (best) b.at = best.at;   // the estimate moves; the bell moves with it
     if ((b.at - now) / 60000 - stopByCode(b.stop).walk > 0.5) return;
     clearBell();
-    var r = $("ring"), n = 0;
-    r.querySelector(".plate").textContent = b.no;
-    r.querySelector(".w").textContent = "from " + stopByCode(b.stop).label + ", " + stopByCode(b.stop).walk + " min walk";
+    ringNow(b.no, "from " + stopByCode(b.stop).label + ", " + stopByCode(b.stop).walk + " min walk");
+  }
+  function ringNow(plate, words) {
+    var r = $("ring"), n = 0, on = r.classList.contains("on");
+    var p = r.querySelector(".plate"), w = r.querySelector(".w");
+    p.textContent = on ? p.textContent + " + " + plate : plate;
+    w.textContent = on ? w.textContent + ". " + words : words;
     r.classList.add("on");
+    state.wakeUntil = Date.now() + CONFIG.wakeMs;   // stay lit while it rings
+    checkSleep(Date.now());
     ding();
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     clearInterval(dingTimer);
-    dingTimer = setInterval(function () { if (++n < 5) ding(); else if (n > 12) stopRing(); }, 2000);
+    dingTimer = setInterval(function () { if (++n < 5) ding(); else clearInterval(dingTimer); }, 2000);
   }
   $("ring").addEventListener("click", stopRing);
 
@@ -1994,7 +2075,7 @@
             var hit = bad && (!hits.length || hits.indexOf(s.code) !== -1), bus = busTo(s, now), leave = bus && Math.floor(bus.leave);
             return '<div class="stn ' + level + (hit ? " hit" : "") + '"><span class="dot" aria-hidden="true"></span><div class="hd"><h3>' + esc(s.name) + '</h3><span class="lv">' + words[level] + "</span></div>" +
               '<div class="mrt" role="img" aria-label="Platform: ' + words[level] + '">' + cars + '</div><div class="ft">' +
-              (bus ? '<button type="button" class="by' + (bus.leave <= CONFIG.goWindowMin ? " go" : "") + '" data-stop="' + bus.stop.code + '" data-no="' + esc(bus.no) + '" data-at="' + bus.at + '" aria-label="Bus ' + esc(bus.no) + " from " + esc(bus.stop.label) + (leave <= 0 ? ", leave now" : ", leave in " + leave + " min") + '"><span class="plate">' + esc(bus.no) + "</span><span>" + (leave <= 0 ? "Leave now" : "Leave in " + leave + " min") + "<small>" + esc(bus.stop.short) + "</small></span></button>" : "<span>No bus there right now</span>") +
+              (bus ? '<button type="button" class="by' + (bus.leave <= CONFIG.goWindowMin ? " go" : "") + '" data-stop="' + bus.stop.code + '" data-no="' + esc(bus.no) + '" data-at="' + bus.at + '" aria-label="Bus ' + esc(bus.no) + " from " + esc(bus.stop.label) + (leave <= 0 ? ", leave now" : ", leave in " + leave + " min") + '"><span class="plate">' + esc(bus.no) + "</span><span>" + (leave <= 0 ? "Leave now" : "Leave in " + leave + " min") + "<small>" + esc(bus.stop.short) + "</small></span></button>" : "<span></span>") +
               '<span class="fcast">' + (hit ? "" : forecastText(st.now, Array.isArray(st.forecast) ? st.forecast : [])) + "</span></div></div>";
           }).join("") + "</section>";
       }).join("") + "</div>";
@@ -2016,7 +2097,8 @@
 
   // ── Night mode ─────────────────────────────────────────────────────────────
   function checkSleep(now) {
-    var should = isSleepHour(now) && now > state.wakeUntil;
+    // A waiting bell keeps the board awake, or it would never ring.
+    var should = isSleepHour(now) && now > state.wakeUntil && !state.bell && !(shuttle && shuttle.bell !== null);
     if (should === state.asleep) return;
     state.asleep = should;
     document.body.classList.toggle("asleep", should);
@@ -2030,6 +2112,11 @@
 
   // ── Pin a service: hold its row ────────────────────────────────────────────
   var press = null, justPinned = false;
+  ["pointerdown", "pointermove"].forEach(function (t) {
+    els.list.addEventListener(t, function () { state.rotatePausedUntil = Math.max(state.rotatePausedUntil, Date.now() + 15000);
+      state.rotateAt = state.rotatePausedUntil + CONFIG.rotateMs;
+      if (els.tabs.querySelector(".rotating")) restartRotateBar(); }, { passive: true });
+  });
   els.list.addEventListener("pointerdown", function (e) {
     var row = e.target.closest ? e.target.closest(".row") : null;
     if (!row) return;
@@ -2117,7 +2204,7 @@
   setInterval(tick, 1000);
 
   // For tests only.
-  window.__busBuddyLite = { forecastText: forecastText, busTo: busTo, shapeFor: shapeFor, statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, locate: locate, routeFor: routeFor, whereText: whereText, openTrack: openTrack, checkBell: checkBell,
+  window.__busBuddyLite = { forecastText: forecastText, leaveTimes: leaveTimes, busTo: busTo, shapeFor: shapeFor, statusFor: statusFor, departures: departures, heroContent: heroContent, targetIndex: targetIndex, locate: locate, routeFor: routeFor, whereText: whereText, openTrack: openTrack, checkBell: checkBell,
                             isSleepHour: isSleepHour, instruction: instruction, CONFIG: CONFIG, state: state,
                             showPage: showPage, getDriving: getDriving, PAGES: PAGES, photoTimeSgt: photoTimeSgt, shuttleState: shuttleState,
                             lastBusFor: lastBusFor, isNightDim: isNightDim, serviceDay: serviceDay };
