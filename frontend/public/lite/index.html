@@ -1129,7 +1129,7 @@
       var edge = 0;   // catchable buses never overlap; ones you've missed sit where they are
       ref.vehs.forEach(function (v, i) {
         var m = minutesUntil(arr[i].at, now), missed = ti === -1 || i < ti, whole = Math.max(0, Math.floor(m));
-        var w = (BUS_BOX[arr[i].type] || BUS_BOX.single)[0] * unit + (i === ti ? (arr[i].live ? 74 : 90) : arr[i].live ? 50 : 62);
+        var w = (BUS_BOX[arr[i].type] || BUS_BOX.single)[0] * unit + (i === ti ? (arr[i].live ? 74 : 90) : arr[i].live ? 66 : 70);
         var x = laneX(m, usable());
         if (!missed) { x = Math.max(x, edge); edge = x + w; }
         var hide = m < -0.7 || (!missed && i !== ti && x + w - 6 > laneW);
@@ -1138,7 +1138,7 @@
         if (v.hidden !== hide) v.hidden = hide;
         // Minutes, then the clock time it reaches the stop.
         put(ref, "t" + i, v.lastChild, (whole <= 0 ? "Arr" : minText(whole, arr[i].live) + (i === ti || missed ? "<small>min</small>" : "")) +
-          "<i>" + timeText(Date.parse(arr[i].at)).replace(/ [ap]m$/, "") + "</i>", true);
+          "<i>" + timeText(Date.parse(arr[i].at)) + "</i>", true);
         // Under a pixel of movement isn't worth a repaint on the Pi.
         if (ref.last["x" + i] === undefined || Math.abs(ref.last["x" + i] - x) >= 1) { v.style.transform = "translateX(" + x.toFixed(1) + "px)"; ref.last["x" + i] = x; }
       });
