@@ -109,11 +109,11 @@
   /* ── Stop tabs ── */
   .tabs { display: flex; align-items: stretch; flex: none; background: var(--pave-2); padding: 0 6px; }
   .tab {
-    position: relative; flex: 1; min-width: 0; min-height: 46px; padding: 5px 6px 7px; color: var(--ink-2);
+    position: relative; flex: 1; min-width: 0; min-height: 48px; padding: 5px 6px 7px; color: var(--ink-2);
     font-size: 15px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .tab small { display: block; font-size: 13px; font-weight: 500; }
-  .tab[aria-selected="true"] { color: var(--ink); background: var(--pave); border-radius: 10px 10px 0 0; margin-top: 4px; min-height: 42px; padding-top: 3px; }
+  .tab[aria-selected="true"] { color: var(--ink); background: var(--pave); border-radius: 10px 10px 0 0; margin-top: 4px; min-height: 44px; padding-top: 3px; }
   .tab::after {
     content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 4px; border-radius: 3px 3px 0 0;
     background: var(--ink); transform: scaleX(0); transform-origin: left center;
@@ -135,9 +135,9 @@
   main { background: linear-gradient(90deg, var(--pave) var(--left), var(--tar) var(--left)); }
   .road1 { display: flex; flex-direction: column; min-height: 100%; }
   .axis { flex: none; height: 24px; margin-left: var(--left); position: relative; color: var(--haze); font-size: 13px; background: var(--tar-2); }
-  .axis span { position: absolute; top: 3px; white-space: nowrap; }
+  .axis > span { position: absolute; top: 3px; white-space: nowrap; }
   .axis .walk { top: 2px; padding: 1px 8px; border-radius: 6px; background: var(--lane); color: var(--black); font-size: 13px; line-height: 1.3; font-weight: 700; transform: translateX(-100%); position: absolute; white-space: nowrap; display: flex; align-items: center; gap: 4px; z-index: 2; }
-  .axis .walk::after { content: ""; position: absolute; inset: -11px -8px; }
+  .axis .walk::after { content: ""; position: absolute; inset: -13px -8px; }
   .axis .walk svg { width: 11px; height: 11px; }
   .axis.edit { height: 50px; margin-left: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--lane); color: var(--black); font-size: 16px; }
   .axis.edit p { font-weight: 700; padding: 0 6px; } .axis.edit b { display: inline-block; min-width: 74px; font: 400 25px/1 var(--display); text-align: center; }
@@ -331,7 +331,7 @@
   .dir { color: var(--haze); font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dir b { font: 400 21px/1 var(--display); color: var(--chalk); margin-left: 5px; }
   .chip { justify-self: end; max-width: 100%; padding: 2px 7px; border-radius: 4px; border: 1.5px solid var(--lane);
-          font-size: 13px; font-weight: 700; color: var(--lane); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          font-size: 13px; font-weight: 700; color: var(--lane); line-height: 1.1; text-align: right; }
   .chip.bad { background: var(--signal); border-color: var(--signal); color: var(--black); }
   .chip.minor { border-color: var(--seam); color: var(--haze); }
   .chip:empty { display: none; }
@@ -346,6 +346,7 @@
   .roads.dense .badge { font-size: 19px; line-height: 1.1; }
   .roads.dense .st b { font-size: 17px; padding-top: 0; padding-bottom: 0; }
   .roads.dense .dir b { font-size: 19px; }
+  .roads.dense .chip { font-size: 11.5px; line-height: 1; padding-top: 1px; padding-bottom: 1px; }
   .roads.dense .roadNote { padding-top: 3px; padding-bottom: 3px; }
 
   /* ── Checkpoints page: one live photo per checkpoint ── */
@@ -359,7 +360,7 @@
                          background: var(--black); color: var(--chalk); font-size: 14px; font-weight: 700; }
   .camBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .seg { display: flex; padding: 3px; gap: 2px; border-radius: 7px; background: var(--kerb); }
-  .seg button { min-height: 32px; padding: 3px 12px; border-radius: 5px; color: var(--haze); font-size: 15px; font-weight: 700; }
+  .seg button { min-height: 44px; padding: 3px 12px; border-radius: 5px; color: var(--haze); font-size: 15px; font-weight: 700; }
   .seg button[aria-pressed="true"] { background: var(--lane); color: var(--black); }
   .camMeta { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 6px 2px 0; color: var(--haze); font-size: 15px; white-space: nowrap; }
   .camTrip { overflow: hidden; text-overflow: ellipsis; }
@@ -499,7 +500,7 @@
     .nav .soon small { justify-self: center; max-width: 100%; padding: 0 2px; font-size: 10px; letter-spacing: -.2px; white-space: nowrap; }
     #ring b { font-size: 44px; }
     /* No height cap here: a road is two or three lines tall on a phone */
-    .road { flex: none; max-height: none; grid-template-columns: 90px minmax(0, 1fr); gap: 3px 10px; padding: 6px 10px; }
+    .road { flex: none; max-height: none; grid-template-columns: 104px minmax(0, 1fr); gap: 3px 10px; padding: 6px 10px; }
     .road .badge { grid-area: 1 / 1; min-width: 56px; font-size: 19px; }
     .road .st { grid-area: 2 / 1; gap: 4px; }
     .road .st b { min-width: 56px; padding: 0 5px; font-size: 15px; }
@@ -1596,7 +1597,7 @@
       g.setAttribute("class", "stopG" + (passed ? " passed" : ""));
       g.querySelector(".eta").textContent = stop.at === 0 && st.phase === "moving" ? "back " + st.backAt : minToText(st.loopStart + stop.at);
     });
-    el.querySelector("ul").innerHTML = times.slice(1).map(function (x) { return "<li>" + minToText(x.leave) + "</li>"; }).join("");
+    el.querySelector("ul").innerHTML = times.slice(1).map(function (x) { return "<li>" + minToText(x.leave) + (x.tomorrow && !times[0].tomorrow ? " tomorrow" : "") + "</li>"; }).join("");
     el.querySelector(".lastRun").innerHTML = "Last bus <b>" + minToText(CONFIG.shuttle.lastDep) + "</b>";
   }
   function toggleShuttleBell() {
@@ -1984,14 +1985,17 @@
     ringNow(b.no, "from " + stopByCode(b.stop).label + ", " + stopByCode(b.stop).walk + " min walk");
   }
   function ringNow(plate, words) {
-    var r = $("ring"), n = 0;
-    r.querySelector(".plate").textContent = plate;
-    r.querySelector(".w").textContent = words;
+    var r = $("ring"), n = 0, on = r.classList.contains("on");
+    var p = r.querySelector(".plate"), w = r.querySelector(".w");
+    p.textContent = on ? p.textContent + " + " + plate : plate;
+    w.textContent = on ? w.textContent + ". " + words : words;
     r.classList.add("on");
+    state.wakeUntil = Date.now() + CONFIG.wakeMs;   // stay lit while it rings
+    checkSleep(Date.now());
     ding();
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
     clearInterval(dingTimer);
-    dingTimer = setInterval(function () { if (++n < 5) ding(); else if (n > 12) stopRing(); }, 2000);
+    dingTimer = setInterval(function () { if (++n < 5) ding(); else clearInterval(dingTimer); }, 2000);
   }
   $("ring").addEventListener("click", stopRing);
 
@@ -2093,7 +2097,8 @@
 
   // ── Night mode ─────────────────────────────────────────────────────────────
   function checkSleep(now) {
-    var should = isSleepHour(now) && now > state.wakeUntil;
+    // A waiting bell keeps the board awake, or it would never ring.
+    var should = isSleepHour(now) && now > state.wakeUntil && !state.bell && !(shuttle && shuttle.bell !== null);
     if (should === state.asleep) return;
     state.asleep = should;
     document.body.classList.toggle("asleep", should);
