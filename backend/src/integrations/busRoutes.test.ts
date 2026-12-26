@@ -21,6 +21,16 @@ describe("fetchBusRoutes", () => {
     expect(rows).toHaveLength(1120);
   });
 
+  it("tries a page again after a passing server error", async () => {
+    let failed = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const skip = Number(new URL(url).searchParams.get("$skip") ?? 0);
+      if (skip === 0 && !failed) { failed = true; return new Response("boom", { status: 500 }); }
+      return new Response(JSON.stringify({ value: page(skip === 0 ? 120 : 0) }), { status: 200 });
+    }));
+    await expect(fetchBusRoutes()).resolves.toHaveLength(120);
+  });
+
   it("rejects when any page fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       const skip = Number(new URL(url).searchParams.get("$skip") ?? 0);
