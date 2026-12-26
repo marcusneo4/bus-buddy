@@ -1994,7 +1994,7 @@
             var hit = bad && (!hits.length || hits.indexOf(s.code) !== -1), bus = busTo(s, now), leave = bus && Math.floor(bus.leave);
             return '<div class="stn ' + level + (hit ? " hit" : "") + '"><span class="dot" aria-hidden="true"></span><div class="hd"><h3>' + esc(s.name) + '</h3><span class="lv">' + words[level] + "</span></div>" +
               '<div class="mrt" role="img" aria-label="Platform: ' + words[level] + '">' + cars + '</div><div class="ft">' +
-              (bus ? '<button type="button" class="by' + (bus.leave <= CONFIG.goWindowMin ? " go" : "") + '" data-stop="' + bus.stop.code + '" data-no="' + esc(bus.no) + '" data-at="' + bus.at + '" aria-label="Bus ' + esc(bus.no) + " from " + esc(bus.stop.label) + (leave <= 0 ? ", leave now" : ", leave in " + leave + " min") + '"><span class="plate">' + esc(bus.no) + "</span><span>" + (leave <= 0 ? "Leave now" : "Leave in " + leave + " min") + "<small>" + esc(bus.stop.short) + "</small></span></button>" : "<span>No bus there right now</span>") +
+              (bus ? '<button type="button" class="by' + (bus.leave <= CONFIG.goWindowMin ? " go" : "") + '" data-stop="' + bus.stop.code + '" data-no="' + esc(bus.no) + '" data-at="' + bus.at + '" aria-label="Bus ' + esc(bus.no) + " from " + esc(bus.stop.label) + (leave <= 0 ? ", leave now" : ", leave in " + leave + " min") + '"><span class="plate">' + esc(bus.no) + "</span><span>" + (leave <= 0 ? "Leave now" : "Leave in " + leave + " min") + "<small>" + esc(bus.stop.short) + "</small></span></button>" : "<span></span>") +
               '<span class="fcast">' + (hit ? "" : forecastText(st.now, Array.isArray(st.forecast) ? st.forecast : [])) + "</span></div></div>";
           }).join("") + "</section>";
       }).join("") + "</div>";
